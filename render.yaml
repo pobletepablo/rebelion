@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: rebelion
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    # Un solo worker: la base es SQLite y el backup diario corre dentro de la app.
+    startCommand: gunicorn app:app --workers 1 --threads 8 --bind 0.0.0.0:$PORT
+    envVars:
+      - key: REBELION_ADMIN_PASSWORD
+        sync: false
+      - key: REBELION_SECRET_KEY
+        generateValue: true
+      - key: REBELION_DATA_DIR
+        value: /tmp/rebelion_datos   # el disco gratis de Render se borra en cada deploy: sirve para probar, no para datos reales
