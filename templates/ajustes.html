@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Ajustes · Rebelión{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Ajustes</h1></div>
+<div class="section narrow-section" id="listas">
+  <h2>Listas de los productos</h2>
+  <p class="muted">Son las opciones de los desplegables al crear o editar un producto. Si cambiás una leyenda, se actualiza también en los productos que ya la usan. Si quitás una, los productos que la tienen la conservan.</p>
+  {% for l in listas %}
+  <h3 class="sub-title">{{ l.titulo }}</h3>
+  <ul class="opciones">
+    {% for it in l['items'] %}
+    <li>
+      <form method="POST" action="{{ url_for('opcion_renombrar', opcion_id=it.id) }}" class="opcion-edit">
+        <input name="valor" value="{{ it.valor }}" maxlength="40" aria-label="Leyenda">
+        <span class="muted opcion-uso">{{ it.usos }} prod.</span>
+        <button class="button secondary small">Cambiar</button>
+      </form>
+      <form method="POST" action="{{ url_for('opcion_eliminar', opcion_id=it.id) }}" onsubmit='return confirm({{ ("¿Quitar " ~ it.valor ~ " de la lista? Los productos que lo usan lo conservan.")|tojson }})'><button class="button danger small" aria-label="Quitar">×</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  <form method="POST" action="{{ url_for('opcion_agregar') }}" class="opcion-edit opcion-nueva">
+    <input type="hidden" name="tipo" value="{{ l.tipo }}">
+    <input name="valor" maxlength="40" placeholder="Nueva opción" aria-label="Nueva opción" required>
+    <button class="button small">Agregar</button>
+  </form>
+  {% endfor %}
+</div>
+
+<div class="section narrow-section" id="backups">
+  <h2>Backups</h2>
+  <p class="muted">Se hace uno por día automáticamente y otro al cerrar cada evento (se guardan los últimos {{ max_backups }}). Tus datos están en <code>{{ carpeta_datos }}</code>.</p>
+  <div class="inline-form">
+    <form method="POST" action="{{ url_for('backup_manual') }}"><button class="button">Hacer backup ahora</button></form>
+    <a class="button secondary" href="{{ url_for('backup_completo') }}">Descargar copia completa (base + fotos)</a>
+  </div>
+  {% if backups %}
+  <table class="stack" style="margin-top:12px">
+    <thead><tr><th>Fecha</th><th>Origen</th><th>Tamaño</th><th></th></tr></thead>
+    <tbody>
+    {% for b in backups %}
+    <tr>
+      <td class="title"><strong>{{ b.fecha.strftime('%d/%m/%Y %H:%M') }}</strong></td>
+      <td data-label="Origen">{{ {'auto':'Diario','manual':'Manual','evento':'Cierre de evento','recuento':'Antes de recuento'}.get(b.motivo, b.motivo) }}</td>
+      <td data-label="Tamaño">{{ b.kb }} KB</td>
+      <td class="actions"><a class="button secondary small" href="{{ url_for('backup_descargar', nombre=b.nombre) }}">Descargar</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">Todavía no hay backups.</p>{% endif %}
+</div>
+
+<div class="section narrow-section">
+  <h2>Textos de los tickets</h2>
+  <p class="muted">El logo y los importes no cambian. Dejá un campo vacío para volver a su texto original.</p>
+  <form method="POST" class="form">
+    <label for="venta_titulo">Título del comprobante de venta</label>
+    <input id="venta_titulo" name="venta_titulo" maxlength="60" value="{{ textos['venta_titulo'] }}">
+    <label for="venta_pie">Pie del comprobante de venta</label>
+    <textarea id="venta_pie" name="venta_pie" rows="2" maxlength="160">{{ textos['venta_pie'] }}</textarea>
+    <label for="balance_titulo">Título del balance del evento</label>
+    <input id="balance_titulo" name="balance_titulo" maxlength="60" value="{{ textos['balance_titulo'] }}">
+    <label for="balance_pie">Pie del balance del evento</label>
+    <textarea id="balance_pie" name="balance_pie" rows="2" maxlength="160">{{ textos['balance_pie'] }}</textarea>
+    <label for="contacto">Contacto (última línea de ambos tickets)</label>
+    <input id="contacto" name="contacto" maxlength="60" value="{{ textos['contacto'] }}" placeholder="Ej: @rebelion.lp">
+    <button class="button">Guardar</button>
+  </form>
+  <form method="POST" style="margin-top:12px" onsubmit="return confirm('¿Volver a los textos originales?')">
+    <input type="hidden" name="accion" value="restablecer"><button class="button secondary">Restablecer originales</button>
+  </form>
+</div>
+{% endblock %}

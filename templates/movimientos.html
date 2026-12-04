@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Movimientos · Rebelión{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Movimientos</h1><a href="{{ url_for('exportar_movimientos', mes=mes) }}" class="button excel">📥 Excel</a></div>
+<div class="section">
+  <form method="GET" action="{{ url_for('movimientos') }}" class="inline-form">
+    <input type="month" name="mes" value="{{ mes }}" required aria-label="Mes" style="max-width:220px">
+    <button class="button secondary">Filtrar</button>
+  </form>
+  <table class="stack">
+    <thead><tr><th>Fecha / Hora</th><th>Producto</th><th>Tipo</th><th>Cantidad</th><th>Motivo / Evento</th></tr></thead>
+    <tbody>
+    {% for m in movimientos %}
+    <tr>
+      <td data-label="Fecha">{{ m['fecha_hora'] }}</td>
+      <td class="title"><strong>{{ m['producto_nombre'] }}</strong></td>
+      <td data-label="Tipo">
+        {% if m['tipo']=='entrada' %}<span class="success-text">▲ Entrada</span>
+        {% elif m['tipo']=='salida' %}<span class="danger-text">▼ Salida</span>
+        {% elif m['tipo']=='venta' %}🛒 Venta
+        {% elif m['tipo']=='perdida' %}<strong class="danger-text">Pérdida</strong>
+        {% else %}⚙ Ajuste{% endif %}
+      </td>
+      <td data-label="Cantidad">{{ m['cantidad']|num_fmt }} {{ m['unidad'] }}</td>
+      <td data-label="Motivo">{{ m['motivo'] }}{% if m['evento_nombre'] %} <em>({{ m['evento_nombre'] }})</em>{% endif %}</td>
+    </tr>
+    {% else %}<tr><td class="empty" colspan="5"><span class="muted">Sin movimientos este mes.</span></td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

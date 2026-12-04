@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Recuento #{{ rec['id'] }} · Rebelión{% endblock %}
+{% block content %}
+{% set abierto = rec['estado']=='abierto' %}
+<div class="page-header">
+  <div><h1>Recuento #{{ rec['id'] }}</h1><p class="muted">Iniciado {{ rec['fecha_inicio'][:16] }}{% if rec['fecha_cierre'] %} · cerrado {{ rec['fecha_cierre'][:16] }}{% endif %}</p></div>
+  <div class="inline-form">
+    <a class="button secondary small" href="{{ url_for('recuentos') }}">Volver</a>
+    {% if not abierto %}<a class="button secondary small" href="{{ url_for('exportar_recuento', recuento_id=rec['id']) }}">Excel</a>{% endif %}
+  </div>
+</div>
+
+{% if not abierto %}
+<div class="panel-stats">
+  <div class="stat"><span>Faltantes</span><strong class="danger-text">{{ resumen.faltante|money }}</strong></div>
+  <div class="stat"><span>Sobrantes</span><strong class="success-text">{{ resumen.sobrante|money }}</strong></div>
+  <div class="stat"><span>Balance neto</span><strong class="{{ 'danger-text' if resumen.neto<0 else 'success-text' }}">{{ resumen.neto|money }}</strong></div>
+  <div class="stat"><span>Con diferencia</span><strong>{{ resumen.con_diferencia }} de {{ resumen.contadas }}</strong></div>
+</div>
+{% endif %}
+
+<form method="POST">
+<table class="stack">
+  <thead><tr><th>Producto</th><th>Sistema</th><th>Contado</th>{% if not abierto %}<th>Diferencia</th><th>Valor a costo</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for f in filas %}
+  <tr>
+    <td class="title"><strong>{{ f.nombre }}</strong>{% if f.cambio %}<span class="stock-sub danger-text">El stock cambió durante el conteo</span>{% endif %}</td>
+    <td data-label="Sistema">{{ f.esperado|num_fmt }} {{ f.unidad }}</td>
+    <td data-label="Contado">
+      {% if abierto %}<input type="number" name="contado_{{ f.id }}" step="0.01" min="0" inputmode="decimal" value="{{ '' if f.contado is none else f.contado|round(3) }}" placeholder="{{ f.unidad }}" aria-label="Contado de {{ f.nombre }}">
+      {% elif f.contado is none %}<span class="muted">Sin contar</span>{% else %}{{ f.contado|num_fmt }} {{ f.unidad }}{% endif %}
+    </td>
+    {% if not abierto %}
+    <td data-label="Diferencia">{% if f.dif is none %}—{% else %}<strong class="{{ 'danger-text' if f.dif<-0.0001 else ('success-text' if f.dif>0.0001 else '') }}">{{ '+' if f.dif>0.0001 }}{{ f.dif|num_fmt }} {{ f.unidad }}</strong>{% endif %}</td>
+    <td data-label="Valor a costo">{% if f.dif_valor is none %}—{% else %}{{ f.dif_valor|money }}{% endif %}</td>
+    {% endif %}
+  </tr>
+  {% else %}<tr><td class="empty" colspan="5"><span class="muted">No hay productos con stock para contar.</span></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if abierto %}
+<div class="inline-form" style="margin-top:12px">
+  <button class="button secondary" name="accion" value="guardar">Guardar avance</button>
+  <button class="button" name="accion" value="cerrar" onclick="return confirm('¿Cerrar el recuento? Los productos sin cargar quedan sin contar.')">Cerrar y ver balance</button>
+</div>
+{% endif %}
+</form>
+
+{% if abierto %}
+<form method="POST" action="{{ url_for('recuento_descartar', recuento_id=rec['id']) }}" style="margin-top:12px" onsubmit="return confirm('¿Descartar este recuento?')"><button class="button danger small">Descartar recuento</button></form>
+{% elif not rec['aplicado'] %}
+<div class="section" style="margin-top:16px">
+  <p>Si el balance está bien, aplicá los ajustes: el stock de cada producto se corrige por la diferencia y queda un movimiento "Recuento #{{ rec['id'] }}". Antes se hace un backup automático.</p>
+  <form method="POST" action="{{ url_for('recuento_aplicar', recuento_id=rec['id']) }}" onsubmit="return confirm('¿Aplicar los ajustes al stock?')"><button class="button">Aplicar ajustes al stock</button></form>
+</div>
+{% else %}<p class="muted" style="margin-top:12px">Ajustes aplicados al stock.</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Recuentos · Rebelión{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Recuento de stock</h1>
+  <div class="inline-form">
+    <a class="button secondary small" href="{{ url_for('productos') }}">Stock</a>
+    <form method="POST" action="{{ url_for('recuento_nuevo') }}"><button class="button small">+ Nuevo recuento</button></form>
+  </div>
+</div>
+<p class="muted">Contá lo que hay en el lugar, cargalo y el sistema calcula la diferencia contra su stock. Los insumos líquidos se cuentan en litros.</p>
+<table class="stack">
+  <thead><tr><th>Recuento</th><th>Estado</th><th>Contados</th><th>Balance a costo</th><th></th></tr></thead>
+  <tbody>
+  {% for r in lista %}
+  <tr>
+    <td class="title"><strong>#{{ r['id'] }} · {{ r['fecha_inicio'][:16] }}</strong></td>
+    <td data-label="Estado">{% if r['estado']=='abierto' %}<span class="badge">En curso</span>{% elif r['aplicado'] %}Aplicado{% else %}Cerrado, sin aplicar{% endif %}</td>
+    <td data-label="Contados">{{ r['contados'] }} de {{ r['total'] }}</td>
+    <td data-label="Balance a costo">{% if r['contados'] %}<strong class="{{ 'danger-text' if r['neto']<0 else 'success-text' }}">{{ r['neto']|money }}</strong>{% else %}—{% endif %}</td>
+    <td class="actions"><a class="button secondary small" href="{{ url_for('recuento', recuento_id=r['id']) }}">{{ 'Continuar' if r['estado']=='abierto' else 'Ver' }}</a></td>
+  </tr>
+  {% else %}<tr><td class="empty" colspan="5"><span class="muted">Todavía no hiciste ningún recuento.</span></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
