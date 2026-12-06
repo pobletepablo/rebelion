@@ -1,0 +1,63 @@
+REBELIÓN STOCK v3.9
+
+INICIO
+1) Ejecutá iniciar_rebelion.bat (la primera vez instala lo necesario).
+2) Abrí http://127.0.0.1:5000 en la PC, o la dirección "Red local" que muestra la consola en el celular (misma red).
+3) Con Cloudflare Tunnel: cloudflared tunnel --url http://127.0.0.1:5000
+
+ACCESO
+- Cualquier nombre entra como invitado: solo ve Venta, Evento (sin importes) y Agenda.
+- La contraseña de administrador da acceso completo. Por defecto es 1917; se cambia con la variable de entorno REBELION_ADMIN_PASSWORD.
+
+PRODUCTOS
+- Exacto: se descuenta unidad por unidad.
+- Por rendimiento: 1 botella de fernet = 20 vasos. Costo = botella, precio = vaso. Vender 5 vasos descuenta 0,25 botella.
+- Libre: se registra lo vendido, sin stock exacto (ej.: sanguches de bondiola).
+- Foto opcional (JPG, PNG o WEBP, hasta 10 MB): aparece en el botón de venta.
+
+DINERO
+- Caja = ventas + bonos − gastos.
+- Ganancia = margen de ventas − pérdidas − gastos + bono.
+- El Bono Rebelión se carga al cerrar el evento.
+
+TICKETS
+- Venta: activá el botón 🖨 de la cabecera para imprimir cada comprobante al confirmar (queda guardado en ese navegador).
+- Balance: al cerrar el evento se abre listo para imprimir (80 mm).
+- Ajustes (admin): cambia los títulos, pies y contacto de los tickets. El logo es static/logo_ticket.png (negro, para papel).
+
+DATOS Y ACTUALIZACIÓN
+- Tus datos están en la carpeta «datos», junto a la carpeta de la app (en el mismo lugar donde descomprimís el zip): rebelion.db, fotos, secret.key y backups.
+- El zip NO incluye «datos». Para actualizar: descomprimí el zip nuevo en el mismo lugar, sobrescribiendo. Tu stock no se toca.
+- Si descomprimís en otro lugar, copiá la carpeta «datos» al lado de la nueva app.
+- La primera vez, la base y las fotos de versiones anteriores se copian solas a «datos» (la vieja queda como rebelion.db.anterior).
+- Variables opcionales: REBELION_DATA_DIR (otra carpeta de datos) y REBELION_BACKUP_DIR (otra carpeta de backups).
+
+BACKUPS (Ajustes → Backups)
+- Automático cada día y al cerrar cada evento; manual con «Hacer backup ahora». Se guardan los últimos 14 en datos/backups.
+- «Descargar copia completa» baja un zip con la base y las fotos: guardalo en otro lugar (pendrive, nube).
+- Para restaurar: cerrá la app, copiá el backup elegido a datos/rebelion.db (reemplazando), borrá rebelion.db-wal y rebelion.db-shm si existen, y abrí la app.
+
+IMPORTAR STOCK (Stock → Importar)
+- Pegá una línea por producto: «35 Andes Ipa» (la cantidad es un número entero). Opcional: «35 Andes Ipa ; costo ; precio». Revisá la vista previa y confirmá. Si el producto ya existe, se suma al stock.
+
+LISTAS (Ajustes → Listas de los productos)
+- Agregá, quitá o cambiá la leyenda de categorías y unidades. Al cambiar una leyenda se actualizan los productos que la usan; al quitarla, los productos la conservan.
+
+RECETAS E INSUMOS
+- Insumo líquido: se carga por botellas × tamaño en ml (el tamaño puede cambiar en cada compra) y se guarda en ml. No se vende solo. Las compras nuevas se anotan con «+ Compra» en Stock y el costo por litro se promedia.
+- Receta (ej.: fernet con coca): se vende en vasos. Se definen el vaso (500 ml), el hielo (40 %), la merma (opcional) y el % de cada insumo sobre el líquido (suman 100). Al vender, se descuentan los insumos y se congela el costo del vaso.
+- Los vasos disponibles son los que alcanzan con el insumo que primero se agota.
+
+RECUENTO DE STOCK (Stock → Recuento)
+- Iniciá un recuento, cargá lo contado (insumos en litros), guardá el avance y cerrá. Verás faltantes, sobrantes y balance neto a costo.
+- «Aplicar ajustes» corrige el stock (con backup previo) y deja movimientos «Recuento #n». Se puede exportar a Excel.
+- En el recuento, un campo vacío no hace nada: queda sin contar o conserva lo que ya cargaste.
+
+VERSIONES
+- Pantalla "Historial de versiones" (pie de cada página) o CHANGELOG.md.
+
+VALES (v3.9.1)
+- Ajustes → Diseño y contenido de tickets: elegí Vale o Comprobante, la tipografía, el tamaño y mirá la vista previa.
+- El vale muestra solo evento e ítem y sale un vale por unidad vendida.
+- Al registrar una venta se imprime sola y vuelve a la pantalla de venta (sin abrir el ticket).
+- Para que la APK imprima los vales hay que recompilarla en Android Studio (se agregó printImages). Con la APK vieja también funciona, un vale por vez.
