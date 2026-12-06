@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Importar stock · Rebelión{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Importar stock</h1><a class="button secondary small" href="{{ url_for('productos') }}">Volver</a></div>
+{% if filas is none %}
+<div class="section narrow-section">
+  <p class="muted">Pegá una línea por producto: cantidad (número entero) y nombre. Si querés, sumá costo y precio separados por punto y coma.</p>
+  <pre class="hint">35 Andes Ipa
+80 Cerveza rubia ; 1500 ; 3000
+1 Pizza</pre>
+  <form method="POST" class="form">
+    <textarea name="lista" rows="14" required placeholder="35 Andes Ipa&#10;80 Cerveza rubia&#10;12 Aguas">{{ texto }}</textarea>
+    <button class="button">Ver vista previa</button>
+  </form>
+</div>
+{% else %}
+{% if errores %}<div class="section"><strong class="danger-text">No entendí estas líneas (las salteé):</strong><ul>{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+<form method="POST">
+  <input type="hidden" name="accion" value="confirmar">
+  <table class="stack">
+    <thead><tr><th>Producto</th><th>Cantidad</th><th>Categoría</th><th>Costo ($)</th><th>Precio ($)</th><th>Qué pasa</th></tr></thead>
+    <tbody>
+    {% for f in filas %}
+    <tr>
+      <td class="title"><input name="nombre" value="{{ f.nombre }}" aria-label="Nombre"><input type="hidden" name="existente_id" value="{{ f.existente['id'] if f.existente else '' }}"></td>
+      <td data-label="Cantidad"><input type="number" name="cantidad" step="1" min="1" inputmode="numeric" value="{{ f.cantidad|int }}"></td>
+      <td data-label="Categoría">{% if f.existente %}<input type="hidden" name="categoria" value="">{{ f.existente['categoria'] if 'categoria' in f.existente.keys() else '' }}{% else %}<select name="categoria">{% for c in opciones_de('categoria') %}<option {{ 'selected' if c==f.categoria }}>{{ c }}</option>{% endfor %}</select>{% endif %}</td>
+      <td data-label="Costo ($)"><input type="number" name="costo" step="0.01" min="0" value="{{ f.costo if f.costo is not none else (f.existente['costo'] if f.existente else '') }}" placeholder="0"></td>
+      <td data-label="Precio ($)"><input type="number" name="precio" step="0.01" min="0" value="{{ f.precio if f.precio is not none else (f.existente['precio'] if f.existente else '') }}" placeholder="0"></td>
+      <td data-label="Qué pasa">{% if f.existente %}<span class="success-text">Suma al stock de «{{ f.existente['nombre'] }}»</span><span class="stock-sub">hoy tiene {{ f.existente['stock']|num_fmt }}</span>{% else %}<strong>Producto nuevo</strong>{% endif %}</td>
+    </tr>
+    {% else %}<tr><td class="empty" colspan="6"><span class="muted">No hay líneas válidas.</span></td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <p class="hint">Los productos nuevos se crean con stock exacto, unidad «unidad» y stock mínimo 0. Los que queden sin precio los completás desde Editar. Antes de importar se hace un backup.</p>
+  <div class="inline-form" style="margin-top:12px">
+    <a class="button secondary" href="{{ url_for('importar_stock') }}">Volver a pegar</a>
+    {% if filas %}<button class="button">Importar {{ filas|length }} producto(s)</button>{% endif %}
+  </div>
+</form>
+{% endif %}
+{% endblock %}

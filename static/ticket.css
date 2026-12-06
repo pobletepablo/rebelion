@@ -1,0 +1,18 @@
+/* Tickets: rollo de 57 mm (zona imprimible ~48 mm), texto negro sobre blanco (impresora térmica) */
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#111;font-family:"Courier New",monospace}
+.ticket{width:57mm;max-width:100%;margin:0 auto;padding:2mm 4.5mm;font-size:10px}
+.ticket h2{text-align:center;margin:4px 0;font-size:12px}
+.ticket-logo{display:block;width:40mm;max-width:100%;height:auto;margin:0 auto 8px}
+.ticket .center{text-align:center}
+.ticket .line{border-top:1px dashed #111;margin:7px 0}
+.ticket-row{display:flex;justify-content:space-between;gap:8px}
+.ticket-total{font-size:13px;font-weight:700}
+.ticket-note{font-size:9px;text-align:center;white-space:pre-line}
+.print-actions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:15px}
+.print-actions button,.print-actions a{padding:12px 18px;font:inherit;font-size:14px;border:1px solid #111;background:#111;color:#fff;border-radius:6px;text-decoration:none;cursor:pointer;min-height:44px}
+.print-actions .secondary{background:#fff;color:#111}
+@page{size:57mm auto;margin:0}
+@media print{.print-actions{display:none}.ticket{margin:0;width:57mm}}
+
+.ticket-texto{font-family:"Courier New",monospace;white-space:pre;margin:0;text-align:left;line-height:1.25;color:#000}

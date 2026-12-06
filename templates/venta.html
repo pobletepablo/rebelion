@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Venta · {{ evento['nombre'] }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div><h1>Registrar venta</h1><p class="muted">{{ evento['nombre'] }}</p></div>
+  <a class="button secondary small" href="{{ url_for('evento', evento_id=evento['id']) }}">Evento</a>
+</div>
+<div class="print-status" id="printStatus" role="status" aria-live="polite" hidden></div>
+<form method="POST" class="sale-form" id="saleForm">
+  <div class="section sale-section">
+    <div class="product-icon-grid" id="productGrid">
+      {% for it in productos %}
+      {% set p = it.p %}{% set disp = it.disponible %}
+      {% set sin_stock = disp is not none and disp < 1 %}
+      <button type="button" class="product-tile{{ ' is-out' if sin_stock }}" {{ 'disabled' if sin_stock }}
+        data-id="{{ p['id'] }}" data-name="{{ p['nombre'] }}" data-price="{{ p['precio'] }}" data-max="{{ '' if disp is none else disp }}" data-unit="{{ p['unidad_venta'] }}">
+        <span class="product-qty-badge" aria-hidden="true"></span>
+        {% if p['imagen'] %}<img class="product-tile-photo" src="{{ url_for('foto', nombre=p['imagen']) }}" alt="" loading="lazy">
+        {% else %}<span class="product-icon">{% if p['categoria']|lower in ['bebida','bebidas'] %}🥤{% elif p['categoria']|lower in ['comida','comidas'] %}🥪{% else %}📦{% endif %}</span>{% endif %}
+        <strong>{{ p['nombre'] }}</strong>
+        <small>{{ p['precio']|money }}{% if sin_stock %} · Sin stock{% endif %}</small>
+      </button>
+      {% else %}<p class="muted">No hay productos cargados.</p>{% endfor %}
+    </div>
+    <div id="saleRows"></div>
+    <div class="sale-total"><span>Total</span><strong id="saleTotal">$0,00</strong></div>
+  </div>
+  <div class="section sale-section payment-section">
+    <div><h2>Pago</h2></div>
+    <div class="payment-toggle">
+      <label class="payment-option"><input type="radio" name="medio_pago" value="transferencia" checked><span>💳 Transferencia</span></label>
+      <label class="payment-option"><input type="radio" name="medio_pago" value="efectivo"><span>💵 Efectivo</span></label>
+    </div>
+    <button class="button sale-submit" id="submitSale">Registrar venta</button>
+  </div>
+</form>
+<script src="{{ url_for('static', filename='vale.js') }}"></script>
+<script>
+const rows=document.getElementById('saleRows'),form=document.getElementById('saleForm'),tiles=[...document.querySelectorAll('.product-tile')];
+const money=v=>'$'+Number(v||0).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const tileOf=id=>tiles.find(t=>t.dataset.id===id);
+const maxOf=t=>t.dataset.max===''?Infinity:Number(t.dataset.max);
+
+function addProduct(t){
+  let r=rows.querySelector(`.sale-row[data-id="${t.dataset.id}"]`);
+  if(r){const q=r.querySelector('.qty-input');q.value=Math.min(maxOf(t),Number(q.value||0)+1);return update()}
+  r=document.createElement('div');r.className='sale-row';r.dataset.id=t.dataset.id;
+  r.innerHTML=`<input type="hidden" name="producto_id" value="${t.dataset.id}">
+    <div class="sale-product"><strong></strong><small></small></div>
+    <div class="qty-group"><button type="button" class="qty-btn minus" aria-label="Menos">−</button><input class="qty-input" type="number" name="cantidad" min="1" value="1" inputmode="numeric" required><button type="button" class="qty-btn plus" aria-label="Más">＋</button></div>
+    <strong class="row-total"></strong><button type="button" class="remove-row" aria-label="Quitar">×</button>`;
+  r.querySelector('.sale-product strong').textContent=t.dataset.name;
+  const max=maxOf(t);
+  r.querySelector('.sale-product small').textContent=max===Infinity?`${money(t.dataset.price)} · disponibilidad libre`:`${money(t.dataset.price)} · quedan ${max} ${t.dataset.unit}`;
+  const q=r.querySelector('.qty-input');if(max!==Infinity)q.max=max;
+  r.querySelector('.minus').onclick=()=>{q.value=Math.max(1,Number(q.value)-1);update()};
+  r.querySelector('.plus').onclick=()=>{q.value=Math.min(max,Number(q.value)+1);update()};
+  q.oninput=()=>{if(Number(q.value)>max)q.value=max;update()};
+  r.querySelector('.remove-row').onclick=()=>{r.remove();update()};
+  rows.appendChild(r);update();
+}
+function update(){
+  let total=0;
+  const selected=new Map();
+  rows.querySelectorAll('.sale-row').forEach(r=>{const t=tileOf(r.dataset.id),qty=Math.max(0,Number(r.querySelector('.qty-input').value||0)),sub=qty*Number(t.dataset.price);total+=sub;r.querySelector('.row-total').textContent=money(sub);if(qty>0)selected.set(r.dataset.id,qty)});
+  tiles.forEach(t=>{const qty=selected.get(t.dataset.id)||0;t.classList.toggle('is-selected',qty>0);const badge=t.querySelector('.product-qty-badge');if(badge){badge.textContent=qty>0?String(qty):'';badge.hidden=qty<=0;}});
+  document.getElementById('saleTotal').textContent=money(total);
+}
+tiles.forEach(t=>t.addEventListener('click',()=>addProduct(t)));
+form.addEventListener('submit',e=>{
+  if(!rows.children.length){e.preventDefault();alert('Tocá un producto para agregarlo a la venta.');return}
+  document.getElementById('submitSale').disabled=true;
+});
+window.addEventListener('pageshow',()=>{document.getElementById('submitSale').disabled=false});
+
+/* Después de registrar una venta se imprime sola, sin abrir la pestaña del ticket. */
+(async function(){
+  const id=new URLSearchParams(location.search).get('imprimir');
+  if(!id)return;
+  history.replaceState(null,'',location.pathname);   // un refresco no vuelve a imprimir
+  const box=document.getElementById('printStatus');
+  const aviso=(t,error)=>{box.hidden=false;box.textContent=t;box.className='print-status'+(error?' is-error':'')};
+  try{
+    aviso('Imprimiendo…');
+    const r=await fetch('/ventas/'+encodeURIComponent(id)+'/imprimir.json',{credentials:'same-origin'});
+    if(!r.ok)throw new Error('respuesta '+r.status);
+    const n=await RebelionVale.imprimirVenta(await r.json());
+    aviso(n>1?n+' vales enviados a la impresora.':'Enviado a la impresora.');
+    setTimeout(()=>{box.hidden=true},4000);
+  }catch(e){
+    box.innerHTML='';box.hidden=false;box.className='print-status is-error';
+    box.append('No se pudo imprimir ('+e.message+'). ');
+    const a=document.createElement('a');a.href='/ventas/'+encodeURIComponent(id)+'/ticket';a.textContent='Abrir el ticket';box.append(a);
+  }
+})();
+</script>
+{% endblock %}

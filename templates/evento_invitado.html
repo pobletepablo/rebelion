@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ evento['nombre'] }}{% endblock %}
+{% block content %}
+{% set abierto = evento['estado']=='abierto' %}
+<div class="page-header">
+  <div>
+    <span class="status-badge {{ 'is-open' if abierto }}"><span class="dot"></span>{{ 'Vigente' if abierto else 'Cerrado' }}</span>
+    <h1>{{ evento['nombre'] }}</h1>
+    <p class="muted">{{ evento['fecha'] }}</p>
+  </div>
+  {% if abierto %}<a class="button" href="{{ url_for('nueva_venta', evento_id=evento['id']) }}">＋ Registrar venta</a>{% endif %}
+</div>
+
+<div class="section">
+  <h2>👥 Responsables</h2>
+  {% for r in responsables %}
+  <div class="list-item">
+    <div><strong>{{ r['nombre'] }}</strong><small>{{ r['hora_inicio'] or '—' }} a {{ r['hora_fin'] or '—' }}{% if r['notas'] %} · {{ r['notas'] }}{% endif %}</small></div>
+    <span class="role-badge">{{ r['rol'] }}</span>
+  </div>
+  {% else %}<p class="muted">Sin responsables cargados.</p>{% endfor %}
+</div>
+
+<div class="section">
+  <h2>Productos vendidos</h2>
+  {% for p in productos_vendidos %}
+  <div class="list-item"><strong>{{ p['nombre'] }}</strong><span>{{ p['cantidad']|int_fmt }} {{ p['unidad'] }}</span></div>
+  {% else %}<p class="muted">Todavía no hay ventas.</p>{% endfor %}
+</div>
+{% endblock %}
