@@ -71,6 +71,26 @@ function dibujarVale(vale,cfg,logoImg){
   return c;
 }
 
+/* Vale como texto grande para impresoras que no soportan imágenes: partes {texto, escala, negrita}. */
+function envolver(texto,cols){
+  const out=[];let act='';
+  String(texto).split(/\s+/).filter(Boolean).forEach(p=>{
+    while(p.length>cols){if(act){out.push(act);act=''}out.push(p.slice(0,cols));p=p.slice(cols)}
+    const t=act?act+' '+p:p;
+    if(t.length<=cols)act=t;else{out.push(act);act=p}
+  });
+  if(act)out.push(act);return out.join('\n');
+}
+function valeTexto(v,cfg){
+  const esc=Math.max(1,Math.min(6,Math.round(cfg.tamano/20)));
+  const mayus=s=>cfg.mayusculas?String(s).toLocaleUpperCase('es'):String(s);
+  const partes=[];
+  if(cfg.evento&&v.evento)partes.push({texto:envolver(mayus(v.evento),32),escala:1,negrita:true});
+  partes.push({texto:envolver(mayus(v.item),Math.floor(32/esc)),escala:esc,negrita:!!cfg.negrita});
+  if(cfg.pie)partes.push({texto:envolver(cfg.pie,32),escala:1,negrita:false});
+  return partes;
+}
+
 function cargarLogo(url){
   return new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=url});
 }
@@ -98,9 +118,14 @@ function imprimirIframe(cuerpo,extraCss){
 }
 
 async function imprimirVales(vales,cfg){
+  const ap=window.AndroidPrinter;
+  const modo=ap&&typeof ap.imageMode==='function'?ap.imageMode():'gsv0';
+  if(ap&&modo==='texto'&&typeof ap.printValesTexto==='function'){
+    ap.printValesTexto(JSON.stringify(vales.map(v=>valeTexto(v,cfg))));
+    return vales.length;
+  }
   const logo=cfg.logo?await cargarLogo(cfg.logo_url):null;
   const imgs=vales.map(v=>dibujarVale(v,cfg,logo).toDataURL('image/png'));
-  const ap=window.AndroidPrinter;
   if(ap){
     if(typeof ap.printImages==='function')ap.printImages(JSON.stringify(imgs));
     else imgs.forEach(d=>ap.printTicket(' ',d));   // APK anterior: un vale por vez

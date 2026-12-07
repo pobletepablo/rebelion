@@ -1,10 +1,16 @@
 # Historial de versiones — Rebelión Stock
 
+## 3.9.2 — 2026-12-07 · Corrección de impresión de vales e imágenes en la APK
+- Imágenes (vales y logo) por ESC * (compatible) con pausas entre bloques, para evitar caracteres sueltos en la POS-58.
+- Selector en Ajustes → Impresora Bluetooth: imagen compatible, imagen estándar o solo texto grande.
+- Modo de texto grande: vale sin imágenes, en cualquier impresora.
+
 ## 3.9.1 — 2026-12-06 · Vales de letra grande e impresión directa
 - Nuevo tipo de ticket "Vale": solo evento e ítem, con letra grande; un vale por unidad vendida. Se elige Vale o Comprobante en Ajustes.
 - Tipografía (6 estilos), tamaño del ítem y del evento, negrita, mayúsculas, línea extra y logo opcional editables, con vista previa en vivo y vale de prueba.
 - Al registrar una venta se imprime directo y se vuelve a Venta, sin abrir la pestaña del ticket.
 - La APK suma printImages (vales como imagen, una sola conexión, corte entre vales).
+- APK 1.1.0: ícono con el logo, dirección del servidor editable desde Ajustes (con prueba) y pantalla de reconexión.
 - Venta: productos ordenados por uso (últimos 60 días).
 
 ## 3.8.8 — 2026-12-06 · Corrección del selector Bluetooth Android

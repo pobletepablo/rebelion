@@ -1,9 +1,17 @@
 """Historial de versiones. Fuente única: se muestra en /versiones.
 Agregar cada versión nueva ARRIBA de la lista. CHANGELOG.md es una copia legible."""
 
-VERSION = "3.9.1"
+VERSION = "3.9.2"
 
 CAMBIOS = [
+    {
+        "version": "3.9.2", "fecha": "2026-12-07", "titulo": "Corrección de impresión de vales e imágenes en la APK",
+        "cambios": [
+            "Las imágenes (vales y logo) ahora se envían con ESC * (modo compatible) por defecto y con pausas entre bloques, para que la POS-58 no las imprima como caracteres sueltos.",
+            "Nuevo selector en Ajustes → Impresora Bluetooth: Imagen compatible, Imagen estándar (GS v 0) o Solo texto grande (sin imágenes).",
+            "Modo de texto grande: el vale se imprime con caracteres ampliados, sin imágenes, en cualquier impresora.",
+        ],
+    },
     {
         "version": "3.9.1", "fecha": "2026-12-06", "titulo": "Vales de letra grande e impresión directa",
         "cambios": [
@@ -11,6 +19,7 @@ CAMBIOS = [
             "Tipografía (6 estilos), tamaño del ítem y del evento, negrita, mayúsculas, línea extra y logo opcional editables, con vista previa en vivo y botón de vale de prueba.",
             "Al registrar una venta se imprime directo y se vuelve a la pantalla de venta, sin abrir la pestaña del ticket (en la APK por Bluetooth; en PC por impresión directa del navegador).",
             "La APK suma printImages: los vales se envían como imagen en una sola conexión Bluetooth, con corte entre vale y vale; las imágenes altas se envían por bloques.",
+            "APK 1.1.0: ícono con el logo de Rebelión, dirección del servidor editable desde Ajustes (se prueba antes de guardar) y pantalla de reconexión si el servidor no responde.",
             "Venta: los productos se ordenan por uso (más vendidos en los últimos 60 días primero).",
         ],
     },

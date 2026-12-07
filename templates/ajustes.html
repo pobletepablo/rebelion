@@ -10,13 +10,35 @@
     <button class="button" type="button" id="androidPrinterSelect">Elegir impresora</button>
     <button class="button secondary" type="button" id="androidPrinterTest">Imprimir prueba</button>
   </div>
+  <label for="androidImageMode" style="margin-top:12px">Modo de impresión de vales y logo</label>
+  <select id="androidImageMode">
+    <option value="esc_star">Imagen compatible (recomendado)</option>
+    <option value="gsv0">Imagen estándar (GS v 0)</option>
+    <option value="texto">Solo texto grande (sin imágenes)</option>
+  </select>
+  <p class="hint">Si los vales salen como renglones de caracteres raros, probá otro modo y tocá "Imprimir vale de prueba" más abajo. "Solo texto grande" ignora la tipografía elegida pero funciona en cualquier impresora.</p>
   <p class="hint" id="androidPrinterHelp">Primero emparejá la POS-58 desde los ajustes Bluetooth de Android.</p>
+</div>
+<div class="section narrow-section" id="ajustes-servidor" hidden>
+  <h2>Dirección del servidor</h2>
+  <p class="muted">Dirección que usa esta app para conectarse. Ejemplos: <code>http://rebelion.local</code> o <code>http://192.168.0.25</code>. Se prueba antes de guardarla.</p>
+  <div class="inline-form" style="align-items:center;gap:10px;flex-wrap:wrap">
+    <input id="androidServerUrl" type="url" inputmode="url" autocapitalize="off" autocomplete="off" style="flex:1 1 220px">
+    <button class="button" type="button" id="androidServerSave">Probar y guardar</button>
+  </div>
+  <p class="hint" id="androidServerHelp"></p>
 </div>
 <script>
 (function(){
   const panel=document.getElementById('ajustes-impresora');
   if(!window.AndroidPrinter) return;
   panel.hidden=false;
+  if(typeof AndroidPrinter.serverUrl==='function'){
+    const sp=document.getElementById('ajustes-servidor'),inp=document.getElementById('androidServerUrl'),sh=document.getElementById('androidServerHelp');
+    sp.hidden=false;inp.value=AndroidPrinter.serverUrl();
+    window.updateServerStatus=(ok,msg)=>{sh.textContent=ok?'Guardado.':'No se guardó: '+msg};
+    document.getElementById('androidServerSave').addEventListener('click',()=>{sh.textContent='Probando conexión…';AndroidPrinter.setServerUrl(inp.value)});
+  }
   const name=document.getElementById('androidPrinterName');
   const help=document.getElementById('androidPrinterHelp');
   function refresh(){
@@ -26,6 +48,9 @@
   window.updateAndroidPrinterStatus=refresh;
   document.getElementById('androidPrinterSelect').addEventListener('click',()=>{help.textContent='Solicitando acceso Bluetooth y abriendo dispositivos emparejados…';try{AndroidPrinter.selectPrinter();}catch(e){help.textContent='No se pudo iniciar el selector Bluetooth. Cerrá y volvé a abrir la APK.';}});
   document.getElementById('androidPrinterTest').addEventListener('click',()=>{try{AndroidPrinter.testPrint();}catch(e){help.textContent='No se pudo iniciar la impresión de prueba.';}});
+  const modo=document.getElementById('androidImageMode');
+  if(typeof AndroidPrinter.imageMode==='function'){modo.value=AndroidPrinter.imageMode();modo.addEventListener('change',()=>AndroidPrinter.setImageMode(modo.value))}
+  else modo.closest('div,section')&&(modo.disabled=true);
   refresh();
 })();
 </script>
