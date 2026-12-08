@@ -9,6 +9,7 @@
   <a href="{{ url_for('index') }}" class="logo-container"><img src="{{ url_for('static', filename='logo.png') }}" alt="Rebelión" class="nav-logo"></a>
   <nav>
     {% if es_admin %}
+    {% if evento_vigente_id %}<a href="{{ url_for('nueva_venta', evento_id=evento_vigente_id) }}" class="nav-venta">Venta</a>{% endif %}
     <a href="{{ url_for('index') }}">Inicio</a>
     <a href="{{ url_for('productos') }}">Stock</a>
     <a href="{{ url_for('eventos') }}">Eventos</a>

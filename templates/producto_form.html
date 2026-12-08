@@ -20,16 +20,14 @@
   <select id="categoria" name="categoria">{% for c in opciones_de('categoria', producto['categoria'] if producto else None) %}<option {{ 'selected' if producto and producto['categoria']==c }}>{{ c }}</option>{% endfor %}</select>
 
   <label for="modoStock">Control de stock</label>
-  <select name="modo_stock" id="modoStock" {{ 'class=locked' if producto and especial }}>
-    {% if not producto or not especial %}
+  <select name="modo_stock" id="modoStock">
     <option value="exacto" {{ 'selected' if modo_actual=='exacto' }}>Exacto (unidad por unidad)</option>
     <option value="rendimiento" {{ 'selected' if modo_actual=='rendimiento' }}>Por rendimiento (1 botella = varios vasos)</option>
     <option value="libre" {{ 'selected' if modo_actual=='libre' }}>Libre (sin stock exacto)</option>
-    {% endif %}
-    {% if not producto or modo_actual=='volumen' %}<option value="volumen" {{ 'selected' if modo_actual=='volumen' }}>Insumo líquido (se mide en ml, para recetas)</option>{% endif %}
-    {% if not producto or modo_actual=='receta' %}<option value="receta" {{ 'selected' if modo_actual=='receta' }}>Receta (mezcla de insumos, se vende en vasos)</option>{% endif %}
+    <option value="volumen" {{ 'selected' if modo_actual=='volumen' }}>Insumo líquido (se mide en ml, para recetas)</option>
+    <option value="receta" {{ 'selected' if modo_actual=='receta' }}>Receta (mezcla de insumos, se vende en vasos)</option>
   </select>
-  {% if producto and especial %}<p class="hint">Un insumo o una receta no se puede convertir en otro tipo de producto.</p>{% endif %}
+  {% if producto %}<p class="hint" id="avisoCambioTipo" style="display:none">Al cambiar el tipo, el stock se vuelve a cargar con lo que indiques abajo y queda registrado como ajuste.</p>{% endif %}
 
   <div id="unidadStockBox">
     <label for="unidad_stock">Unidad de stock</label>
@@ -48,10 +46,13 @@
   </div>
 
   <div id="volumenBox">
-    {% if producto %}
+    {% if producto and modo_actual=='volumen' %}
     <label for="costo_litro">Costo por litro ($)</label>
     <input id="costo_litro" type="number" name="costo_litro" step="0.01" min="0" inputmode="decimal" value="{{ ((producto['costo']*1000)|round(2)) if producto and producto['modo_stock']=='volumen' else '' }}">
-    <p class="hint">Se actualiza solo con el promedio cada vez que registrás una compra desde Stock. Stock actual: {{ (producto['stock']/1000)|num_fmt }} L.</p>
+    <p class="hint">Se actualiza solo con el promedio cada vez que registrás una compra desde Stock.</p>
+    <label for="botella_ml">Tamaño de la botella (ml)</label>
+    <input id="botella_ml" type="number" name="botella_ml" step="1" min="0" inputmode="decimal" value="{{ (producto['botella_ml']|round|int) if producto['botella_ml'] else '' }}" placeholder="Ej: 750, 1000, 2250">
+    <p class="hint">Con el tamaño cargado, el stock se muestra en botellas y los ajustes se hacen en botellas. Se actualiza solo con cada compra. Stock actual: {{ (producto['stock']/1000)|num_fmt }} L{% if producto['botella_ml'] %} ≈ {{ (producto['stock']/producto['botella_ml'])|num_fmt }} botellas{% endif %}.</p>
     {% else %}
     <p class="hint">Cargá lo que tenés hoy. El tamaño de la botella lo ponés vos y puede cambiar en cada compra.</p>
     <label for="vol_botellas">Botellas que hay ahora</label>
@@ -67,6 +68,11 @@
     <label for="costo" id="costoLabel">Costo por unidad de stock ($)</label>
     <input id="costo" type="number" name="costo" step="0.01" min="0" inputmode="decimal" value="{{ producto['costo'] if producto and not especial else '' }}">
     <p class="hint">Con rendimiento, es el costo de la botella (o unidad física). En libre, el costo estimado por unidad vendida.</p>
+  </div>
+
+  <div id="vendibleBox">
+    <label class="check-row"><input type="checkbox" name="no_se_vende" value="1" id="noSeVende" {{ 'checked' if producto and not producto['vendible'] }}> No se vende (solo figura en Stock)</label>
+    <p class="hint">Marcalo para botellas, packs o gaseosas que querés tener en el stock pero no aparecen en la pantalla de Venta.</p>
   </div>
 
   <div id="precioBox">
@@ -91,16 +97,16 @@
     <p class="hint" id="recetaResumen"></p>
   </div>
 
-  {% if not producto %}
+  {% if not producto or especial %}
   <div id="stockInicialBox">
-    <label for="stock">Stock inicial</label>
+    <label for="stock">{{ 'Stock inicial' if not producto else 'Stock actual' }}</label>
     <input id="stock" type="number" name="stock" step="0.01" min="0" inputmode="decimal" value="0">
   </div>
   {% endif %}
 
   <div id="stockMinBox">
     <label for="stockMinimo" id="stockMinLabel">Stock mínimo</label>
-    <input type="number" name="stock_minimo" id="stockMinimo" step="0.01" min="0" inputmode="decimal" value="{{ ((producto['stock_minimo']/1000) if producto and producto['modo_stock']=='volumen' else (producto['stock_minimo'] if producto else 5)) }}">
+    <input type="number" name="stock_minimo" id="stockMinimo" step="0.01" min="0" inputmode="decimal" value="{{ ((producto['stock_minimo']/(producto['botella_ml'] or 1000)) if producto and producto['modo_stock']=='volumen' else (producto['stock_minimo'] if producto else 5)) }}">
     <p class="hint">Se marca en rojo cuando el stock llega a este valor.</p>
   </div>
 
@@ -109,6 +115,8 @@
 </form>
 </div>
 <script>
+const BOT={{ (producto['botella_ml'] if producto and producto['modo_stock']=='volumen' else 0)|tojson }};
+const MODO_ORIGINAL={{ modo_actual|tojson }};
 const INSUMOS={{ insumos|map(attribute='id')|list|tojson }}.map((id,i)=>({id,nombre:{{ insumos|map(attribute='nombre')|list|tojson }}[i],costo:{{ insumos|map(attribute='costo')|list|tojson }}[i]}));
 const RECETA={{ receta_actual|tojson }};
 const $=id=>document.getElementById(id);
@@ -120,15 +128,18 @@ function toggleStockMode(){
   show('unidadVentaBox',simple);
   show('volumenBox',vol);
   show('costoBox',simple);
-  show('precioBox',!vol);
+  show('vendibleBox',simple);
+  const vend=!$('noSeVende').checked||!simple;
+  show('precioBox',!vol&&vend);
   show('recetaBox',rec);
   show('stockMinBox',simple&&!libre||vol);
-  $('stockMinLabel').textContent=vol?'Stock mínimo (litros)':'Stock mínimo';
+  $('stockMinLabel').textContent=vol?(BOT>0?'Stock mínimo (botellas)':'Stock mínimo (litros)'):'Stock mínimo';
   $('precioLabel').textContent=rec?'Precio del vaso ($)':'Precio de venta ($)';
   const ini=$('stockInicialBox');if(ini)ini.style.display=simple&&!libre?'block':'none';
-  $('costo').required=simple;$('precio').required=!vol;
+  $('costo').required=simple;$('precio').required=!vol&&vend;
   const s=$('stock');if(s)s.required=simple&&!libre;
   const cl=$('costo_litro');if(cl)cl.required=vol;
+  const av=$('avisoCambioTipo');if(av)av.style.display=m!==MODO_ORIGINAL?'block':'none';
   const sm=$('stockMinimo');sm.required=simple&&!libre||vol;
   $('recetaBox').querySelectorAll('select,input').forEach(e=>e.disabled=!rec);
   resumenReceta();
@@ -156,6 +167,6 @@ function resumenReceta(){
 ['vaso_ml','hielo_pct','merma_pct'].forEach(i=>$(i).addEventListener('input',resumenReceta));
 if($('addIngrediente'))$('addIngrediente').onclick=()=>filaReceta(null,'');
 (RECETA.length?RECETA:(INSUMOS.length?[{insumo_id:INSUMOS[0].id,porcentaje:''},{insumo_id:(INSUMOS[1]||INSUMOS[0]).id,porcentaje:''}]:[])).forEach(r=>filaReceta(r.insumo_id,r.porcentaje));
-$('modoStock').addEventListener('change',toggleStockMode);toggleStockMode();
+$('noSeVende').addEventListener('change',toggleStockMode);$('modoStock').addEventListener('change',toggleStockMode);toggleStockMode();
 </script>
 {% endblock %}

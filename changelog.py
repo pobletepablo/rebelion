@@ -1,9 +1,52 @@
 """Historial de versiones. Fuente única: se muestra en /versiones.
 Agregar cada versión nueva ARRIBA de la lista. CHANGELOG.md es una copia legible."""
 
-VERSION = "3.9.2"
+VERSION = "3.10.1"
 
 CAMBIOS = [
+    {
+        "version": "3.10.1", "fecha": "2026-12-08", "titulo": "Textos en blanco, prueba de impresión y rotación en la APK",
+        "cambios": [
+            "Los textos del ticket (contacto, pies, títulos) se pueden dejar en blanco: ya no vuelven solos al texto original. \"Restablecer originales\" los devuelve.",
+            "\"Imprimir prueba\" imprime un vale o un comprobante de ejemplo, según el tipo elegido.",
+            "Atajo \"Venta\" al principio del menú del administrador cuando hay un evento abierto.",
+            "APK 1.2.2: al rotar el celular se queda en la misma pantalla (antes volvía al inicio).",
+        ],
+    },
+    {
+        "version": "3.10.0", "fecha": "2026-12-08", "titulo": "Anular ventas, venta a pantalla completa, insumos en botellas",
+        "cambios": [
+            "Anular venta: botón en la barra que aparece tras cada venta y lista \"Ventas\" por evento. Devuelve el stock (incluidos los insumos de las recetas) y deja la venta en \"anuladas\", fuera de balances y reportes. Solo con el evento abierto; sin ser administrador, hasta 30 minutos después.",
+            "Pantalla de venta a pantalla completa: los botones de productos se ajustan al espacio y el cobro queda siempre visible, sin scrollear la página.",
+            "Insumos líquidos: el tamaño de la botella se puede editar; el stock, el mínimo y los ajustes se muestran y cargan en botellas (con los litros como detalle).",
+            "Mantener conectado: casilla en el ingreso para que el dispositivo conserve la sesión (un año).",
+            "APK 1.2.1: guarda las cookies al salir de la app para conservar la sesión.",
+        ],
+    },
+    {
+        "version": "3.9.5", "fecha": "2026-12-08", "titulo": "APK: dos direcciones de servidor (local y remota)",
+        "cambios": [
+            "La APK guarda dos direcciones, local (rebelion.local) y remota (Tailscale), y se elige entre Automático, Local o Remota sin volver a escribirlas.",
+            "En modo Automático prueba primero la local y, si no responde, usa la remota.",
+            "Se cambian desde Ajustes → Dirección del servidor, o desde la pantalla de reconexión.",
+        ],
+    },
+    {
+        "version": "3.9.4", "fecha": "2026-12-08", "titulo": "Cambiar el tipo de un producto al editarlo",
+        "cambios": [
+            "Al editar, ahora se puede pasar un producto a insumo líquido o receta (y al revés), por ejemplo para convertir un \"Fernet\" cargado como producto común en insumo.",
+            "El cambio de tipo vuelve a cargar el stock con lo que indiques y lo deja registrado como ajuste en Movimientos.",
+            "Un insumo que se usa en recetas no se puede convertir hasta sacarlo de ellas.",
+        ],
+    },
+    {
+        "version": "3.9.3", "fecha": "2026-12-07", "titulo": "Productos que están en stock pero no se venden",
+        "cambios": [
+            "Nueva casilla \"No se vende\" en el producto: marcada, el producto (botellas, packs, gaseosas) figura en Stock pero no aparece en Venta ni puede venderse.",
+            "Los insumos líquidos (fernet, coca) siguen sin aparecer en Venta; las recetas descuentan de cada insumo según su porcentaje (ej.: vaso de fernet = 70 % coca + 30 % fernet).",
+            "Stock: los productos que no se venden muestran \"No se vende\" y sin margen.",
+        ],
+    },
     {
         "version": "3.9.2", "fecha": "2026-12-07", "titulo": "Corrección de impresión de vales e imágenes en la APK",
         "cambios": [

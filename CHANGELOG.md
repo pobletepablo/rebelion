@@ -1,5 +1,29 @@
 # Historial de versiones — Rebelión Stock
 
+## 3.10.1 — 2026-12-08 · Textos en blanco, prueba de impresión y rotación en la APK
+- Textos del ticket que se pueden dejar en blanco (contacto, pies, títulos).
+- "Imprimir prueba" imprime vale o comprobante según el tipo elegido.
+- Atajo "Venta" primero en el menú del administrador (con evento abierto).
+- APK 1.2.2: rotar el celular ya no vuelve al inicio.
+
+## 3.10.0 — 2026-12-08 · Anular ventas, venta a pantalla completa, insumos en botellas
+- Anular venta (barra posterior a la venta y lista Ventas por evento); devuelve el stock y deja el registro en anuladas.
+- Pantalla de venta a pantalla completa, sin scroll de página.
+- Insumos: tamaño de botella editable; stock, mínimo y ajustes en botellas.
+- Mantener conectado en el ingreso. APK 1.2.1 (cookies persistentes).
+
+## 3.9.5 — 2026-12-08 · APK: dos direcciones de servidor
+- Direcciones local y remota (Tailscale) guardadas; modo Automático, Local o Remota.
+- Automático prueba primero la local y, si no responde, la remota.
+
+## 3.9.4 — 2026-12-08 · Cambiar el tipo de un producto al editarlo
+- Al editar se puede pasar un producto a insumo líquido o receta (y al revés); el stock se recarga y queda como ajuste.
+- Un insumo usado en recetas no se puede convertir hasta sacarlo de ellas.
+
+## 3.9.3 — 2026-12-07 · Productos que están en stock pero no se venden
+- Casilla "No se vende" en el producto: marcada, figura en Stock pero no en Venta.
+- Recetas e insumos líquidos: sin cambios (el vaso descuenta de cada insumo por porcentaje).
+
 ## 3.9.2 — 2026-12-07 · Corrección de impresión de vales e imágenes en la APK
 - Imágenes (vales y logo) por ESC * (compatible) con pausas entre bloques, para evitar caracteres sueltos en la POS-58.
 - Selector en Ajustes → Impresora Bluetooth: imagen compatible, imagen estándar o solo texto grande.

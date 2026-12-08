@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Ventas · {{ evento['nombre'] }}{% endblock %}
+{% block content %}
+{% set abierto = evento['estado']=='abierto' %}
+<div class="page-header">
+  <div><h1>Ventas del evento</h1><p class="muted">{{ evento['nombre'] }}</p></div>
+  <a class="button secondary small" href="{{ url_for('nueva_venta', evento_id=evento['id']) if abierto else url_for('evento', evento_id=evento['id']) }}">Volver</a>
+</div>
+<div class="section">
+  <h2>Últimas ventas</h2>
+  {% if not abierto %}<p class="muted">El evento está cerrado: las ventas ya no se pueden anular.</p>{% endif %}
+  {% for v in ventas %}
+  <div class="list-item">
+    <div>
+      <strong>#{{ v['id'] }} · {{ v['fecha_hora'][11:16] }}{% if session.get('es_admin') %} · {{ v['total']|money }} · {{ v['medio_pago']|capitalize }}{% endif %}</strong>
+      <small>{% for d in detalle[v['id']] %}{{ d['cantidad']|int_fmt }} × {{ d['nombre'] }}{{ ', ' if not loop.last }}{% endfor %}</small>
+    </div>
+    {% if abierto %}
+    <form method="POST" action="{{ url_for('anular_venta', venta_id=v['id']) }}" onsubmit="return confirm('¿Anular la venta #{{ v['id'] }}? El stock vuelve a su lugar.')">
+      <button class="button danger small">Anular</button>
+    </form>
+    {% endif %}
+  </div>
+  {% else %}<p class="muted">Todavía no hay ventas.</p>{% endfor %}
+</div>
+{% if anuladas %}
+<div class="section">
+  <h2>Ventas anuladas</h2>
+  {% for v in anuladas %}
+  <div class="list-item"><div><strong>#{{ v['id'] }} · {{ v['fecha_hora'][11:16] }}{% if session.get('es_admin') %} · {{ v['total']|money }}{% endif %}</strong>
+    <small>Anulada{% if v['usuario'] %} por {{ v['usuario'] }}{% endif %}{% if v['motivo'] %} · {{ v['motivo'] }}{% endif %}</small></div></div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

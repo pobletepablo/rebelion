@@ -47,6 +47,8 @@ def _clave_secreta():
 
 
 app.secret_key = _clave_secreta()
+app.permanent_session_lifetime = datetime.timedelta(days=365)
+app.config.update(SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_HTTPONLY=True)
 DEBUG = os.environ.get("REBELION_DEBUG", "0") == "1"
 
 init_db()
@@ -101,7 +103,7 @@ def requerir_ingreso():
     # El invitado solo ve Evento (sin dinero), Agenda y Venta; todo lo demás es del administrador.
     # No hay usuarios preconfigurados: cualquier nombre entra como invitado.
     permitidos_invitado = {
-        "salir", "index", "modo_evento", "evento", "nueva_venta", "ticket_venta", "venta_impresion",
+        "salir", "index", "modo_evento", "evento", "nueva_venta", "ticket_venta", "venta_impresion", "anular_venta", "ventas_evento",
         "agenda", "versiones", "foto",
     }
     if endpoint not in permitidos_invitado and not session.get("es_admin", False):
@@ -261,15 +263,15 @@ def detalle_receta(db, receta):
     return {"items": items, "costo_vaso": costo_vaso, "disponible": disponible or 0}
 
 
-def consumir_receta(db, receta, cantidad, detalle, motivo, evento_id=None):
+def consumir_receta(db, receta, cantidad, detalle, motivo, evento_id=None, venta_id=None):
     """Descuenta de cada insumo lo que lleva `cantidad` vasos y deja un movimiento por insumo.
     Se usa tipo 'salida' (no 'perdida') para que el costo no se cuente dos veces en el evento."""
     for it in detalle["items"]:
         ml_total = it["ml"] * cantidad
         db.execute("UPDATE productos SET stock=stock-? WHERE id=?", (ml_total, it["insumo_id"]))
-        db.execute("""INSERT INTO movimientos(producto_id,tipo,cantidad,motivo,evento_id,costo_unitario)
-                      VALUES (?,'salida',?,?,?,?)""",
-                   (it["insumo_id"], ml_total, f"{motivo}: {receta['nombre']} ×{cantidad}", evento_id, it["costo_ml"]))
+        db.execute("""INSERT INTO movimientos(producto_id,tipo,cantidad,motivo,evento_id,costo_unitario,venta_id)
+                      VALUES (?,'salida',?,?,?,?,?)""",
+                   (it["insumo_id"], ml_total, f"{motivo}: {receta['nombre']} ×{cantidad}", evento_id, it["costo_ml"], venta_id))
 
 
 def leer_receta_form(db, producto_id=None):
@@ -388,6 +390,8 @@ def login():
         session.clear()
         session["nombre"] = nombre
         session["es_admin"] = bool(password)
+        # "Mantener conectado": la sesión dura un año en este dispositivo (si no, se cierra con el navegador).
+        session.permanent = request.form.get("mantener") == "1"
         flash(f"Bienvenido/a, {nombre}.", "success")
         return redirect(url_for("index"))
     return render_template("login.html")
@@ -492,26 +496,40 @@ def leer_producto_form(db, editando=None):
     if not nombre or config is None:
         return None, "Revisá los datos: el nombre y los campos numéricos son obligatorios."
     modo, unidad_stock, unidad_venta, rendimiento = config
+    convierte = False   # edición que cambia el tipo de control de stock (producto ↔ insumo ↔ receta)
     if editando:
         antes = editando["modo_stock"]
-        if (antes in ("volumen", "receta") or modo in ("volumen", "receta")) and antes != modo:
-            return None, "No se puede convertir un producto en insumo o receta (ni al revés): creá uno nuevo."
+        convierte = (antes in ("volumen", "receta") or modo in ("volumen", "receta")) and antes != modo
+        if convierte and antes == "volumen":
+            usado = db.execute("""SELECT r.nombre FROM receta_items ri JOIN productos r ON r.id=ri.producto_id
+                                  WHERE ri.insumo_id=? AND r.activo=1 LIMIT 3""", (editando["id"],)).fetchall()
+            if usado:
+                return None, ("Este insumo se usa en recetas (" + ", ".join(u["nombre"] for u in usado)
+                              + "). Sacalo de las recetas antes de cambiarle el tipo.")
+    vendible = 0 if modo == "volumen" else (1 if modo == "receta" else (0 if request.form.get("no_se_vende") == "1" else 1))
     precio = form_float("precio", 0)
     stock_minimo = form_float("stock_minimo", 0)
     costo, stock, receta = form_float("costo"), form_float("stock", 0), None
+    botella_ml = 0
     if modo == "volumen":
         precio = 0
         if stock_minimo is not None:
-            stock_minimo *= 1000                       # se carga en litros
-        if editando:
+            # El mínimo se carga en botellas si el insumo ya tiene tamaño de botella; si no, en litros.
+            previo = editando["botella_ml"] if editando and not convierte and editando["modo_stock"] == "volumen" else 0
+            stock_minimo *= previo if previo and previo > 0 else 1000
+        if editando and not convierte:
             litro = form_float("costo_litro")
             costo, stock = (litro / 1000 if litro is not None else None), None
+            botella_ml = form_float("botella_ml", 0)
+            if botella_ml is None or botella_ml < 0:
+                return None, "El tamaño de la botella tiene que ser un número positivo (en ml)."
         else:
             botellas, tam, cb = form_float("vol_botellas", 0), form_float("vol_tamano", 0), form_float("vol_costo_botella", 0)
             if None in (botellas, tam, cb) or botellas < 0 or tam < 0 or cb < 0 or (botellas > 0 and tam <= 0):
                 return None, "Indicá cuántas botellas, de cuántos ml cada una, y su costo."
             stock = botellas * tam
             costo = cb / tam if tam > 0 else 0
+            botella_ml = tam
     elif modo == "receta":
         params, items = leer_receta_form(db, editando["id"] if editando else None)
         if params is None:
@@ -521,12 +539,13 @@ def leer_producto_form(db, editando=None):
         stock, stock_minimo = 0, 0
     if modo == "exacto":
         rendimiento = 1
-    campos = [precio, stock_minimo, costo] + ([] if editando else [stock])
+    campos = [precio, stock_minimo, costo] + ([] if editando and not convierte else [stock])
     if None in campos or any(c < 0 for c in campos):
         return None, "Revisá los datos: los campos numéricos son obligatorios y no pueden ser negativos."
     return {"nombre": nombre, "categoria": categoria, "costo": costo, "precio": precio, "stock": stock,
             "stock_minimo": stock_minimo, "modo": modo, "unidad_stock": unidad_stock,
-            "unidad_venta": unidad_venta, "rendimiento": rendimiento, "receta": receta}, None
+            "unidad_venta": unidad_venta, "rendimiento": rendimiento, "receta": receta, "vendible": vendible,
+            "stock_nuevo": stock if convierte else None, "convierte": convierte, "botella_ml": botella_ml}, None
 
 
 @app.route("/productos/nuevo", methods=["GET", "POST"])
@@ -544,11 +563,11 @@ def nuevo_producto():
             flash(error, "danger")
             return render_template("producto_form.html", producto=None, **datos_form_producto(db))
         cur = db.execute("""INSERT INTO productos
-            (nombre,categoria,costo,precio,stock,stock_minimo,unidad,modo_stock,unidad_stock,unidad_venta,rendimiento,imagen)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (nombre,categoria,costo,precio,stock,stock_minimo,unidad,modo_stock,unidad_stock,unidad_venta,rendimiento,imagen,vendible,botella_ml)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (datos["nombre"], datos["categoria"], datos["costo"], datos["precio"], datos["stock"],
              datos["stock_minimo"], datos["unidad_venta"], datos["modo"], datos["unidad_stock"],
-             datos["unidad_venta"], datos["rendimiento"], imagen))
+             datos["unidad_venta"], datos["rendimiento"], imagen, datos["vendible"], datos["botella_ml"]))
         if datos["receta"]:
             guardar_receta(db, cur.lastrowid, *datos["receta"])
         if datos["stock"] > 0:
@@ -582,13 +601,20 @@ def editar_producto(producto_id):
         if request.form.get("quitar_imagen") == "1" and imagen == (producto["imagen"] or ""):
             imagen = ""
 
+        if datos["convierte"]:
+            # Cambio de tipo: el stock se vuelve a cargar en la unidad del tipo nuevo y queda registrado.
+            db.execute("UPDATE productos SET stock=? WHERE id=?", (datos["stock_nuevo"], producto_id))
+            db.execute("DELETE FROM receta_items WHERE producto_id=?", (producto_id,))
+            db.execute("""INSERT INTO movimientos(producto_id,tipo,cantidad,motivo,costo_unitario)
+                          VALUES (?,'ajuste',?,?,?)""",
+                       (producto_id, datos["stock_nuevo"], f"Cambio de tipo: {producto['modo_stock']} → {datos['modo']}", datos["costo"]))
         db.execute("""UPDATE productos
                       SET nombre=?, categoria=?, costo=?, precio=?, stock_minimo=?, unidad=?,
-                          modo_stock=?, unidad_stock=?, unidad_venta=?, rendimiento=?, imagen=?
+                          modo_stock=?, unidad_stock=?, unidad_venta=?, rendimiento=?, imagen=?, vendible=?, botella_ml=?
                       WHERE id=?""",
                    (datos["nombre"], datos["categoria"], datos["costo"], datos["precio"], datos["stock_minimo"],
                     datos["unidad_venta"], datos["modo"], datos["unidad_stock"], datos["unidad_venta"],
-                    datos["rendimiento"], imagen, producto_id))
+                    datos["rendimiento"], imagen, datos["vendible"], datos["botella_ml"], producto_id))
         if datos["receta"]:
             guardar_receta(db, producto_id, *datos["receta"])
         db.commit()
@@ -663,7 +689,7 @@ def modificar_stock(producto_id):
         if costo_botella is not None:
             total = p["stock"] + ml
             costo_ml = (p["stock"] * p["costo"] + ml * costo_ml) / total if total > 0 else costo_ml
-        db.execute("UPDATE productos SET stock=stock+?, costo=? WHERE id=?", (ml, costo_ml, producto_id))
+        db.execute("UPDATE productos SET stock=stock+?, costo=?, botella_ml=? WHERE id=?", (ml, costo_ml, tam, producto_id))
         db.execute("""INSERT INTO movimientos(producto_id,tipo,cantidad,motivo,costo_unitario)
                       VALUES (?,'entrada',?,?,?)""",
                    (producto_id, ml, motivo or f"Compra: {botellas:g} × {tam:g} ml", costo_ml))
@@ -676,7 +702,8 @@ def modificar_stock(producto_id):
         flash("Cantidad inválida.", "danger")
         return redirect(url_for("productos"))
     if volumen:
-        cantidad *= 1000      # los insumos se cargan en litros y se guardan en ml
+        # Los insumos se cargan en botellas (si ya se conoce el tamaño) o en litros y se guardan en ml.
+        cantidad *= p["botella_ml"] if p["botella_ml"] and p["botella_ml"] > 0 else 1000
 
     if tipo == "entrada":
         nuevo = p["stock"] + cantidad
@@ -1059,7 +1086,7 @@ def nueva_venta(evento_id):
         productos_seleccionados = []
         for producto_id, cantidad in cantidades_por_producto.items():
             p = db.execute("SELECT * FROM productos WHERE id=? AND activo=1", (producto_id,)).fetchone()
-            if not p or p["modo_stock"] == "volumen":
+            if not p or p["modo_stock"] == "volumen" or not p["vendible"]:
                 flash("Producto inexistente.", "danger")
                 return redirect(request.url)
 
@@ -1111,10 +1138,10 @@ def nueva_venta(evento_id):
             if p["modo_stock"] in ("exacto", "rendimiento"):
                 db.execute("UPDATE productos SET stock=stock-? WHERE id=?", (stock_consumido, p["id"]))
             if detalle:
-                consumir_receta(db, p, cantidad, detalle, "Receta", evento_id)
-            db.execute("""INSERT INTO movimientos(producto_id,tipo,cantidad,motivo,evento_id,costo_unitario)
-                         VALUES (?,'venta',?,'Venta en evento',?,?)""",
-                       (p["id"], cantidad, evento_id, costo_venta))
+                consumir_receta(db, p, cantidad, detalle, "Receta", evento_id, venta_id)
+            db.execute("""INSERT INTO movimientos(producto_id,tipo,cantidad,motivo,evento_id,costo_unitario,venta_id)
+                         VALUES (?,'venta',?,'Venta en evento',?,?,?)""",
+                       (p["id"], cantidad, evento_id, costo_venta, venta_id))
         db.commit()
         flash("Venta registrada correctamente.", "success")
         # Se vuelve a la pantalla de venta (operaciones en cadena) y esa pantalla imprime
@@ -1126,7 +1153,7 @@ def nueva_venta(evento_id):
     for p in db.execute("""SELECT p.*, COALESCE((SELECT SUM(vi.cantidad) FROM venta_items vi
                               JOIN ventas v ON v.id=vi.venta_id
                               WHERE vi.producto_id=p.id AND v.fecha_hora >= datetime('now','-60 days')),0) AS usos
-                           FROM productos p WHERE p.activo=1 AND p.modo_stock!='volumen'
+                           FROM productos p WHERE p.activo=1 AND p.modo_stock!='volumen' AND p.vendible=1
                            ORDER BY usos DESC, p.nombre COLLATE NOCASE""").fetchall():
         if p["modo_stock"] == "libre":
             disponible = None
@@ -1173,6 +1200,89 @@ def ticket_venta_texto(textos, venta, items, ancho):
     if textos["contacto"]:
         L += _centrar(textos["contacto"], ancho)
     return "\n".join(L)
+
+
+def anular_venta_db(db, venta_id, motivo=""):
+    """Devuelve el stock de una venta y la pasa a 'ventas_anuladas' (queda el registro, pero ya no
+    suma en balances ni en reportes). Devuelve (ok, mensaje)."""
+    venta = db.execute("SELECT * FROM ventas WHERE id=?", (venta_id,)).fetchone()
+    if not venta:
+        return False, "La venta no existe o ya estaba anulada."
+    evento = db.execute("SELECT estado FROM eventos WHERE id=?", (venta["evento_id"],)).fetchone()
+    if not evento or evento["estado"] != "abierto":
+        return False, "El evento ya está cerrado: no se pueden anular sus ventas."
+    items = db.execute("SELECT * FROM venta_items WHERE venta_id=?", (venta_id,)).fetchall()
+    ligados = db.execute("SELECT * FROM movimientos WHERE venta_id=?", (venta_id,)).fetchall()
+    consumos = [m for m in ligados if m["tipo"] == "salida"]
+    for it in items:
+        p = db.execute("SELECT * FROM productos WHERE id=?", (it["producto_id"],)).fetchone()
+        if not p:
+            continue
+        if p["modo_stock"] == "exacto":
+            db.execute("UPDATE productos SET stock=stock+? WHERE id=?", (it["cantidad"], p["id"]))
+        elif p["modo_stock"] == "rendimiento":
+            rend = p["rendimiento"] if p["rendimiento"] and p["rendimiento"] > 0 else 1
+            db.execute("UPDATE productos SET stock=stock+? WHERE id=?", (it["cantidad"] / rend, p["id"]))
+        elif p["modo_stock"] == "receta" and not consumos:
+            # Venta anterior a que los movimientos quedaran ligados: se recalcula con la receta actual.
+            for ing in detalle_receta(db, p)["items"]:
+                db.execute("UPDATE productos SET stock=stock+? WHERE id=?", (ing["ml"] * it["cantidad"], ing["insumo_id"]))
+    for m in consumos:
+        db.execute("UPDATE productos SET stock=stock+? WHERE id=?", (m["cantidad"], m["producto_id"]))
+    if ligados:
+        db.execute("DELETE FROM movimientos WHERE venta_id=?", (venta_id,))
+    else:
+        for it in items:
+            db.execute("""INSERT INTO movimientos(producto_id,tipo,cantidad,motivo,evento_id)
+                          VALUES (?,'entrada',?,?,?)""", (it["producto_id"], it["cantidad"], f"Venta #{venta_id} anulada", venta["evento_id"]))
+    db.execute("""INSERT INTO ventas_anuladas(id,evento_id,fecha_hora,medio_pago,total,motivo,usuario)
+                  VALUES (?,?,?,?,?,?,?)""", (venta["id"], venta["evento_id"], venta["fecha_hora"], venta["medio_pago"],
+                                              venta["total"], motivo, session.get("nombre", "")))
+    db.execute("""INSERT INTO venta_items_anulados(venta_id,producto_id,cantidad,costo_unitario,precio_unitario)
+                  SELECT venta_id,producto_id,cantidad,costo_unitario,precio_unitario FROM venta_items WHERE venta_id=?""", (venta_id,))
+    db.execute("DELETE FROM venta_items WHERE venta_id=?", (venta_id,))
+    db.execute("DELETE FROM ventas WHERE id=?", (venta_id,))
+    return True, f"Venta #{venta_id} anulada: el stock volvió a su lugar."
+
+
+@app.route("/ventas/<int:venta_id>/anular", methods=["POST"])
+def anular_venta(venta_id):
+    db = get_conn()
+    venta = db.execute("SELECT * FROM ventas WHERE id=?", (venta_id,)).fetchone()
+    evento_id = venta["evento_id"] if venta else None
+    # Quien no es administrador solo puede anular ventas recientes (un error de carga).
+    if venta and not session.get("es_admin", False):
+        reciente = db.execute("SELECT 1 FROM ventas WHERE id=? AND fecha_hora >= datetime('now','-30 minutes')", (venta_id,)).fetchone()
+        if not reciente:
+            msg = "Pasaron más de 30 minutos: pedile a un administrador que la anule."
+            if request.headers.get("X-Requested-With") == "fetch":
+                return {"ok": False, "mensaje": msg}, 403
+            flash(msg, "danger")
+            return redirect(url_for("ventas_evento", evento_id=evento_id))
+    ok, mensaje = anular_venta_db(db, venta_id, request.form.get("motivo", "").strip()[:120])
+    if ok:
+        db.commit()
+    if request.headers.get("X-Requested-With") == "fetch":
+        return {"ok": ok, "mensaje": mensaje}, (200 if ok else 400)
+    flash(mensaje, "success" if ok else "danger")
+    if evento_id:
+        return redirect(url_for("ventas_evento", evento_id=evento_id))
+    return redirect(url_for("index"))
+
+
+@app.route("/eventos/<int:evento_id>/ventas")
+def ventas_evento(evento_id):
+    db = get_conn()
+    evento = db.execute("SELECT * FROM eventos WHERE id=?", (evento_id,)).fetchone()
+    if not evento:
+        return "Evento no encontrado", 404
+    ventas = db.execute("SELECT * FROM ventas WHERE evento_id=? ORDER BY id DESC LIMIT 100", (evento_id,)).fetchall()
+    detalle = {}
+    for v in ventas:
+        detalle[v["id"]] = db.execute("""SELECT p.nombre,vi.cantidad FROM venta_items vi
+                                         JOIN productos p ON p.id=vi.producto_id WHERE vi.venta_id=? ORDER BY vi.id""", (v["id"],)).fetchall()
+    anuladas = db.execute("SELECT * FROM ventas_anuladas WHERE evento_id=? ORDER BY id DESC LIMIT 50", (evento_id,)).fetchall()
+    return render_template("ventas_evento.html", evento=evento, ventas=ventas, detalle=detalle, anuladas=anuladas)
 
 
 def _datos_venta(venta_id):
@@ -1372,7 +1482,12 @@ def ajustes():
             elif clave in ("vale_tamano", "vale_tamano_evento"):
                 tope = (20, 140) if clave == "vale_tamano" else (12, 80)
                 valor = valor if valor.isdigit() and tope[0] <= int(valor) <= tope[1] else defecto
-            if valor and valor != defecto:
+            es_texto = clave not in ("ticket_cols", "ticket_logo_width", "ticket_modo", "vale_fuente",
+                                     "vale_tamano", "vale_tamano_evento") and clave not in VALE_CHECKS
+            if es_texto and valor == "" and defecto != "":
+                # Dejar un texto en blanco es una decisión: se guarda vacío (y no vuelve al texto original).
+                db.execute("INSERT OR REPLACE INTO config(clave,valor) VALUES(?,?)", (clave, ""))
+            elif valor and valor != defecto:
                 db.execute("INSERT OR REPLACE INTO config(clave,valor) VALUES(?,?)", (clave, valor))
             else:
                 db.execute("DELETE FROM config WHERE clave=?", (clave,))

@@ -234,6 +234,23 @@ def init_db():
     _ensure_column(db, "productos", "vaso_ml", "REAL NOT NULL DEFAULT 500")
     _ensure_column(db, "productos", "hielo_pct", "REAL NOT NULL DEFAULT 40")
     _ensure_column(db, "productos", "merma_pct", "REAL NOT NULL DEFAULT 0")
+    # 0 = se guarda en stock pero no aparece en Venta (botellas, packs, insumos que no se venden sueltos)
+    _ensure_column(db, "productos", "vendible", "INTEGER NOT NULL DEFAULT 1")
+    # tamaño (ml) de la última botella cargada de un insumo: sirve para mostrar el stock en botellas
+    _ensure_column(db, "productos", "botella_ml", "REAL NOT NULL DEFAULT 0")
+    # los movimientos de una venta quedan ligados a ella para poder anularla
+    _ensure_column(db, "movimientos", "venta_id", "INTEGER")
+    db.executescript("""
+    CREATE TABLE IF NOT EXISTS ventas_anuladas (
+        id INTEGER PRIMARY KEY, evento_id INTEGER NOT NULL, fecha_hora TEXT NOT NULL,
+        medio_pago TEXT NOT NULL, total REAL NOT NULL,
+        anulada_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, motivo TEXT DEFAULT '', usuario TEXT DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS venta_items_anulados (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, venta_id INTEGER NOT NULL, producto_id INTEGER NOT NULL,
+        cantidad REAL NOT NULL, costo_unitario REAL NOT NULL, precio_unitario REAL NOT NULL
+    );
+    """)
     # Compatibilidad: los productos creados en V2 usan la misma unidad para stock y venta.
     db.execute("""UPDATE productos
                   SET unidad_stock=unidad

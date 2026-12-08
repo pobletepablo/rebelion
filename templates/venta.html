@@ -3,8 +3,10 @@
 {% block content %}
 <div class="page-header">
   <div><h1>Registrar venta</h1><p class="muted">{{ evento['nombre'] }}</p></div>
-  <a class="button secondary small" href="{{ url_for('evento', evento_id=evento['id']) }}">Evento</a>
+  <div class="header-actions"><a class="button secondary small" href="{{ url_for('ventas_evento', evento_id=evento['id']) }}">Ventas</a>
+  <a class="button secondary small" href="{{ url_for('evento', evento_id=evento['id']) }}">Evento</a></div>
 </div>
+<script>document.body.classList.add('pos-page')</script>
 <div class="print-status" id="printStatus" role="status" aria-live="polite" hidden></div>
 <form method="POST" class="sale-form" id="saleForm">
   <div class="section sale-section">
@@ -79,17 +81,30 @@ window.addEventListener('pageshow',()=>{document.getElementById('submitSale').di
   if(!id)return;
   history.replaceState(null,'',location.pathname);   // un refresco no vuelve a imprimir
   const box=document.getElementById('printStatus');
-  const aviso=(t,error)=>{box.hidden=false;box.textContent=t;box.className='print-status'+(error?' is-error':'')};
+  const mostrar=(texto,error,conAnular)=>{
+    box.hidden=false;box.className='print-status'+(error?' is-error':'');box.textContent=texto+' ';
+    if(conAnular){
+      const b=document.createElement('button');b.type='button';b.className='button danger small';b.textContent='Anular venta #'+id;
+      b.onclick=async()=>{
+        if(!confirm('¿Anular la venta #'+id+'? El stock vuelve a su lugar.'))return;
+        b.disabled=true;
+        try{
+          const r=await fetch('/ventas/'+encodeURIComponent(id)+'/anular',{method:'POST',headers:{'X-Requested-With':'fetch'},credentials:'same-origin'});
+          const j=await r.json();mostrar(j.mensaje,!j.ok,false);
+          if(j.ok)setTimeout(()=>location.reload(),1200);   // actualiza el stock disponible de los botones
+        }catch(e){mostrar('No se pudo anular: '+e.message,true,true)}
+      };
+      box.append(b);
+    }
+  };
   try{
-    aviso('Imprimiendo…');
+    mostrar('Imprimiendo…',false,true);
     const r=await fetch('/ventas/'+encodeURIComponent(id)+'/imprimir.json',{credentials:'same-origin'});
     if(!r.ok)throw new Error('respuesta '+r.status);
     const n=await RebelionVale.imprimirVenta(await r.json());
-    aviso(n>1?n+' vales enviados a la impresora.':'Enviado a la impresora.');
-    setTimeout(()=>{box.hidden=true},4000);
+    mostrar('Venta #'+id+' registrada · '+(n>1?n+' vales enviados.':'enviada a la impresora.'),false,true);
   }catch(e){
-    box.innerHTML='';box.hidden=false;box.className='print-status is-error';
-    box.append('No se pudo imprimir ('+e.message+'). ');
+    mostrar('Venta #'+id+' registrada, pero no se pudo imprimir ('+e.message+').',true,true);
     const a=document.createElement('a');a.href='/ventas/'+encodeURIComponent(id)+'/ticket';a.textContent='Abrir el ticket';box.append(a);
   }
 })();

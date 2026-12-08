@@ -22,7 +22,7 @@
 <div class="line"></div>
 <div class="ticket-row ticket-total"><span>BALANCE FINAL</span><span>{{ resultado|money }}</span></div>
 <div class="line"></div>
-<div class="ticket-note">{{ textos['balance_pie'] }} · {{ ventas|length }} operaciones{% if textos['contacto'] %}
+<div class="ticket-note">{% if textos['balance_pie'] %}{{ textos['balance_pie'] }} · {% endif %}{{ ventas|length }} operaciones{% if textos['contacto'] %}
 {{ textos['contacto'] }}{% endif %}</div>
 </main>
 <script>

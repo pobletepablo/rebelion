@@ -24,15 +24,15 @@
     <td data-label="Disponible">
       {% if modo=='libre' %}<span class="success-text">Sin límite</span>
       {% elif rec %}<strong class="{{ 'danger-text' if det.disponible<1 }}">≈ {{ det.disponible }} vasos</strong><span class="stock-sub">{{ det['items']|map(attribute='nombre')|join(' + ') }}</span>
-      {% elif vol %}<strong class="{{ 'danger-text' if p['stock']<=p['stock_minimo'] }}">{{ (p['stock']/1000)|num_fmt }} L</strong>
+      {% elif vol %}{% if p['botella_ml'] %}<strong class="{{ 'danger-text' if p['stock']<=p['stock_minimo'] }}">{{ (p['stock']/p['botella_ml'])|num_fmt }} botellas</strong><span class="stock-sub">{{ (p['stock']/1000)|num_fmt }} L · botella de {{ p['botella_ml']|round|int }} ml</span>{% else %}<strong class="{{ 'danger-text' if p['stock']<=p['stock_minimo'] }}">{{ (p['stock']/1000)|num_fmt }} L</strong><span class="stock-sub">Cargá el tamaño de botella en Editar para verlo en botellas</span>{% endif %}
       {% else %}
         <strong class="{{ 'danger-text' if p['stock']<=p['stock_minimo'] }}">{{ p['stock']|num_fmt }} {{ p['unidad_stock'] }}</strong>
         {% if rend %}<span class="stock-sub">≈ {{ (p['stock']*p['rendimiento'])|num_fmt }} {{ p['unidad_venta'] }}</span>{% endif %}
       {% endif %}
     </td>
     <td data-label="Costo">{% if vol %}{{ (p['costo']*1000)|money }}<span class="stock-sub">por litro</span>{% elif rec %}{{ det.costo_vaso|money }}<span class="stock-sub">por vaso</span>{% else %}{{ p['costo']|money }}{% if rend %}<span class="stock-sub">por {{ p['unidad_stock'] }}</span>{% endif %}{% endif %}</td>
-    <td data-label="Venta">{% if vol %}<span class="muted">No se vende</span>{% else %}{{ p['precio']|money }}<span class="stock-sub">por {{ p['unidad_venta'] }}</span>{% endif %}</td>
-    <td data-label="Margen">{% if vol %}—{% else %}{{ (p['precio'] - costo_u)|money }}{% if rend or rec %}<span class="stock-sub">por {{ p['unidad_venta'] }}</span>{% endif %}{% endif %}</td>
+    <td data-label="Venta">{% if vol or not p['vendible'] %}<span class="muted">No se vende</span>{% else %}{{ p['precio']|money }}<span class="stock-sub">por {{ p['unidad_venta'] }}</span>{% endif %}</td>
+    <td data-label="Margen">{% if vol or not p['vendible'] %}—{% else %}{{ (p['precio'] - costo_u)|money }}{% if rend or rec %}<span class="stock-sub">por {{ p['unidad_venta'] }}</span>{% endif %}{% endif %}</td>
     {% if es_admin %}
     <td class="empty">{%- if modo not in ['libre','receta'] %}
       {% if vol %}
@@ -47,7 +47,7 @@
       </details>
       {% endif %}
       <form method="POST" action="{{ url_for('modificar_stock', producto_id=p['id']) }}" class="stock-form">
-        <input type="number" name="cantidad" step="0.01" min="0.01" placeholder="{{ 'Litros' if vol else 'Cant.' }}" required aria-label="Cantidad">
+        <input type="number" name="cantidad" step="0.01" min="0.01" placeholder="{{ ('Botellas' if p['botella_ml'] else 'Litros') if vol else 'Cant.' }}" required aria-label="Cantidad">
         <select name="tipo" aria-label="Tipo">{% if not vol %}<option value="entrada">Entrada</option>{% endif %}<option value="salida">Salida</option><option value="perdida">Pérdida</option><option value="ajuste">Ajustar</option></select>
         <input type="text" name="motivo" placeholder="Motivo" aria-label="Motivo">
         <button class="button small">OK</button>

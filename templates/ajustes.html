@@ -21,11 +21,17 @@
 </div>
 <div class="section narrow-section" id="ajustes-servidor" hidden>
   <h2>Dirección del servidor</h2>
-  <p class="muted">Dirección que usa esta app para conectarse. Ejemplos: <code>http://rebelion.local</code> o <code>http://192.168.0.25</code>. Se prueba antes de guardarla.</p>
-  <div class="inline-form" style="align-items:center;gap:10px;flex-wrap:wrap">
-    <input id="androidServerUrl" type="url" inputmode="url" autocapitalize="off" autocomplete="off" style="flex:1 1 220px">
-    <button class="button" type="button" id="androidServerSave">Probar y guardar</button>
+  <p class="muted">Guardá las dos direcciones una sola vez y elegí cuál usar. En modo automático la app prueba primero la local y, si no responde, usa la remota.</p>
+  <div class="vale-modo" id="srvModo">
+    <label><input type="radio" name="srv_modo" value="auto"><span>Automático</span></label>
+    <label><input type="radio" name="srv_modo" value="local"><span>Local</span></label>
+    <label><input type="radio" name="srv_modo" value="remote"><span>Remota</span></label>
   </div>
+  <label for="srvLocal" style="margin-top:12px">Dirección local (en el local, mismo wifi)</label>
+  <input id="srvLocal" type="url" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="http://rebelion.local">
+  <label for="srvRemota">Dirección remota (Tailscale)</label>
+  <input id="srvRemota" type="url" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="http://rebelion:5000">
+  <button class="button" type="button" id="srvGuardar" style="margin-top:12px">Guardar y reconectar</button>
   <p class="hint" id="androidServerHelp"></p>
 </div>
 <script>
@@ -33,11 +39,17 @@
   const panel=document.getElementById('ajustes-impresora');
   if(!window.AndroidPrinter) return;
   panel.hidden=false;
-  if(typeof AndroidPrinter.serverUrl==='function'){
-    const sp=document.getElementById('ajustes-servidor'),inp=document.getElementById('androidServerUrl'),sh=document.getElementById('androidServerHelp');
-    sp.hidden=false;inp.value=AndroidPrinter.serverUrl();
-    window.updateServerStatus=(ok,msg)=>{sh.textContent=ok?'Guardado.':'No se guardó: '+msg};
-    document.getElementById('androidServerSave').addEventListener('click',()=>{sh.textContent='Probando conexión…';AndroidPrinter.setServerUrl(inp.value)});
+  if(typeof AndroidPrinter.serversJson==='function'){
+    const sp=document.getElementById('ajustes-servidor'),sh=document.getElementById('androidServerHelp');
+    const cfg=JSON.parse(AndroidPrinter.serversJson());
+    sp.hidden=false;
+    document.getElementById('srvLocal').value=cfg.local;document.getElementById('srvRemota').value=cfg.remote;
+    const r=document.querySelector('input[name=srv_modo][value='+cfg.mode+']');if(r)r.checked=true;
+    sh.textContent='Conectada ahora a: '+cfg.current;
+    document.getElementById('srvGuardar').addEventListener('click',()=>{
+      const modo=document.querySelector('input[name=srv_modo]:checked').value;
+      AndroidPrinter.saveServers(document.getElementById('srvLocal').value,document.getElementById('srvRemota').value,modo);
+    });
   }
   const name=document.getElementById('androidPrinterName');
   const help=document.getElementById('androidPrinterHelp');
@@ -157,7 +169,8 @@
     <label for="contacto">Contacto (última línea)</label>
     <input id="contacto" name="contacto" maxlength="60" value="{{ textos['contacto'] }}" placeholder="Ej: @rebelion.lp">
     <button class="button">Guardar diseño de tickets</button>
-    <button class="button secondary" type="button" id="probarVale">Imprimir vale de prueba</button>
+    <button class="button secondary" type="button" id="probarVale">Imprimir prueba</button>
+    <p class="hint">Imprime un vale o un comprobante de ejemplo, según el tipo elegido arriba. El comprobante sale con los textos ya guardados: guardá primero si cambiaste algo.</p>
   </form>
   <form method="POST" style="margin-top:12px" onsubmit="return confirm('¿Volver a los textos y opciones originales?')">
     <input type="hidden" name="accion" value="restablecer"><button class="button secondary">Restablecer originales</button>
@@ -176,6 +189,7 @@
       logo:q('ticket_logo').checked,logo_mm:Math.min(48,+q('ticket_logo_width').value||40),logo_url:logoUrl};
   };
   const MUESTRA={evento:'Fiesta Rebelión',item:'Cerveza rubia'};
+  const MUESTRA_TEXTO={{ muestra_comprobante[0]|tojson }},MUESTRA_FS={{ muestra_comprobante[1]|tojson }};
   function pintar(){
     const c=cfg();
     document.getElementById('vTam').textContent=' '+c.tamano;document.getElementById('vTamEv').textContent=' '+c.tamano_evento;
@@ -189,7 +203,9 @@
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(pintar);
   pintar();
   document.getElementById('probarVale').addEventListener('click',async()=>{
-    const c=cfg();await RebelionVale.imprimirVales([MUESTRA,{evento:MUESTRA.evento,item:'Pizza'}],c);
+    const c=cfg();
+    if(f.elements.ticket_modo.value==='vale')await RebelionVale.imprimirVales([MUESTRA,{evento:MUESTRA.evento,item:'Pizza'}],c);
+    else await RebelionVale.imprimirComprobante(MUESTRA_TEXTO,MUESTRA_FS,c);
   });
 })();
 </script>
