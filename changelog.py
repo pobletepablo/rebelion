@@ -1,9 +1,21 @@
 """Historial de versiones. Fuente única: se muestra en /versiones.
 Agregar cada versión nueva ARRIBA de la lista. CHANGELOG.md es una copia legible."""
 
-VERSION = "3.10.1"
+VERSION = "3.10.3"
 
 CAMBIOS = [
+    {
+        "version": "3.10.3", "fecha": "2026-12-09", "titulo": "Ícono en la pestaña del navegador",
+        "cambios": [
+            "Favicon con la \"Я\" del logo de Rebelión en la pestaña del navegador y como ícono al agregar la página a la pantalla de inicio del celular.",
+        ],
+    },
+    {
+        "version": "3.10.2", "fecha": "2026-12-09", "titulo": "Venta con el celular acostado",
+        "cambios": [
+            "Pantalla de venta en horizontal: productos a la izquierda y el cobro a la derecha; se oculta el menú superior para aprovechar la altura.",
+        ],
+    },
     {
         "version": "3.10.1", "fecha": "2026-12-08", "titulo": "Textos en blanco, prueba de impresión y rotación en la APK",
         "cambios": [

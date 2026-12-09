@@ -94,7 +94,7 @@ VALE_CHECKS = ("ticket_logo", "vale_negrita", "vale_mayusculas", "vale_evento", 
 @app.before_request
 def requerir_ingreso():
     endpoint = request.endpoint or ""
-    if endpoint in {"login", "static"}:
+    if endpoint in {"login", "static", "favicon"}:
         return
     backups.diario_si_falta()
     if not session.get("nombre"):
@@ -103,7 +103,7 @@ def requerir_ingreso():
     # El invitado solo ve Evento (sin dinero), Agenda y Venta; todo lo demás es del administrador.
     # No hay usuarios preconfigurados: cualquier nombre entra como invitado.
     permitidos_invitado = {
-        "salir", "index", "modo_evento", "evento", "nueva_venta", "ticket_venta", "venta_impresion", "anular_venta", "ventas_evento",
+        "salir", "favicon", "index", "modo_evento", "evento", "nueva_venta", "ticket_venta", "venta_impresion", "anular_venta", "ventas_evento",
         "agenda", "versiones", "foto",
     }
     if endpoint not in permitidos_invitado and not session.get("es_admin", False):
@@ -369,6 +369,11 @@ def error_interno(error):
         return ("<h1>Error interno</h1><p>Copiá este texto y pasaselo a Claude:</p>"
                 f"<pre style='white-space:pre-wrap;font-size:13px'>{html.escape(detalle)}</pre>"), 500
     return error
+
+
+@app.route("/favicon.ico")
+def favicon():
+    return redirect(url_for("static", filename="favicon.ico"))
 
 
 @app.route("/fotos/<path:nombre>")

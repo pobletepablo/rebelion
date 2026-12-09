@@ -1,5 +1,11 @@
 # Historial de versiones — Rebelión Stock
 
+## 3.10.3 — 2026-12-09 · Ícono en la pestaña del navegador
+- Favicon con la "Я" del logo (pestaña, favoritos y pantalla de inicio del celular).
+
+## 3.10.2 — 2026-12-09 · Venta con el celular acostado
+- Venta en horizontal: productos a la izquierda, cobro a la derecha, sin menú superior.
+
 ## 3.10.1 — 2026-12-08 · Textos en blanco, prueba de impresión y rotación en la APK
 - Textos del ticket que se pueden dejar en blanco (contacto, pies, títulos).
 - "Imprimir prueba" imprime vale o comprobante según el tipo elegido.
