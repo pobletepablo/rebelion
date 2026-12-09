@@ -1877,8 +1877,10 @@ def agenda():
         if bool(hora_inicio) != bool(hora_fin):
             flash("Completá inicio y fin o dejalos ambos vacíos.", "danger")
             return redirect(url_for("agenda", mes=fecha[:7]))
-        if hora_inicio and hora_fin and hora_fin <= hora_inicio:
-            flash("La hora de fin debe ser posterior a la de inicio.", "danger")
+        # Una hora de fin menor que la de inicio es válida: la actividad termina después de medianoche
+        # (ej.: 17:00 a 00:00). Solo se rechaza si son idénticas.
+        if hora_inicio and hora_fin and hora_fin == hora_inicio:
+            flash("La hora de fin no puede ser igual a la de inicio.", "danger")
             return redirect(url_for("agenda", mes=fecha[:7]))
         db.execute("""INSERT INTO actividades(titulo,fecha,hora_inicio,hora_fin,tipo,notas)
                       VALUES(?,?,?,?,?,?)""", (titulo,fecha,hora_inicio,hora_fin,tipo,notas))

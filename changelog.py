@@ -1,9 +1,15 @@
 """Historial de versiones. Fuente única: se muestra en /versiones.
 Agregar cada versión nueva ARRIBA de la lista. CHANGELOG.md es una copia legible."""
 
-VERSION = "3.10.3"
+VERSION = "3.10.4"
 
 CAMBIOS = [
+    {
+        "version": "3.10.4", "fecha": "2026-12-09", "titulo": "Agenda: horarios que pasan la medianoche",
+        "cambios": [
+            "La agenda acepta actividades que terminan después de medianoche (ej.: de 17:00 a 00:00).",
+        ],
+    },
     {
         "version": "3.10.3", "fecha": "2026-12-09", "titulo": "Ícono en la pestaña del navegador",
         "cambios": [

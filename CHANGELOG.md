@@ -1,5 +1,8 @@
 # Historial de versiones — Rebelión Stock
 
+## 3.10.4 — 2026-12-09 · Agenda: horarios que pasan la medianoche
+- Se pueden cargar actividades de 17:00 a 00:00 (el fin menor que el inicio vale como "al día siguiente").
+
 ## 3.10.3 — 2026-12-09 · Ícono en la pestaña del navegador
 - Favicon con la "Я" del logo (pestaña, favoritos y pantalla de inicio del celular).
 
