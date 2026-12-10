@@ -7,6 +7,12 @@
 <title>{% block title %}Rebelión{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 <script>document.documentElement.dataset.theme=localStorage.getItem("rebelion-theme")||"dark"</script>
+<script>/* aviso para navegadores muy viejos (ES5 a propósito) */
+document.addEventListener('DOMContentLoaded',function(){try{
+  var ok=window.CSS&&CSS.supports&&CSS.supports('--a','0')&&CSS.supports('display','grid')&&typeof fetch==='function';
+  if(!ok){var d=document.createElement('div');d.style.cssText='background:#7a1f1b;color:#fff;padding:10px;text-align:center;font:14px sans-serif';
+    d.innerHTML='Este navegador es muy viejo y la app puede verse mal. <a style="color:#fff;text-decoration:underline" href="/diagnostico">Ver diagnóstico</a>';document.body.insertBefore(d,document.body.firstChild)}
+}catch(e){}});</script>
 </head>
 <body>
 <header>

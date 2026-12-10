@@ -94,7 +94,7 @@ VALE_CHECKS = ("ticket_logo", "vale_negrita", "vale_mayusculas", "vale_evento", 
 @app.before_request
 def requerir_ingreso():
     endpoint = request.endpoint or ""
-    if endpoint in {"login", "static", "favicon"}:
+    if endpoint in {"login", "static", "favicon", "diagnostico"}:
         return
     backups.diario_si_falta()
     if not session.get("nombre"):
@@ -369,6 +369,12 @@ def error_interno(error):
         return ("<h1>Error interno</h1><p>Copiá este texto y pasaselo a Claude:</p>"
                 f"<pre style='white-space:pre-wrap;font-size:13px'>{html.escape(detalle)}</pre>"), 500
     return error
+
+
+@app.route("/diagnostico")
+def diagnostico():
+    """Página pública y sencilla (JavaScript antiguo) para saber si un navegador/WebView viejo puede usar la app."""
+    return render_template("diagnostico.html")
 
 
 @app.route("/favicon.ico")

@@ -1,9 +1,41 @@
 """Historial de versiones. Fuente única: se muestra en /versiones.
 Agregar cada versión nueva ARRIBA de la lista. CHANGELOG.md es una copia legible."""
 
-VERSION = "3.10.4"
+VERSION = "3.10.8"
 
 CAMBIOS = [
+    {
+        "version": "3.10.8", "fecha": "2026-12-09", "titulo": "Venta en horizontal más parecida a la PC",
+        "cambios": [
+            "Con el celular o la tablet acostados la barra de arriba (logo, menú, usuario) vuelve a verse, en versión compacta.",
+            "Los productos quedan a la izquierda y el carrito con el total a la derecha, dentro del mismo cuadro; el pago queda en una barra abajo, como en la PC.",
+            "El título y el nombre del evento van en una sola línea para ganar altura. Solo hay que subir el código: no cambia la APK.",
+        ],
+    },
+    {
+        "version": "3.10.7", "fecha": "2026-12-09", "titulo": "APK: si no conecta, pregunta qué IP usar",
+        "cambios": [
+            "APK 1.2.5: si no se puede llegar al servidor, aparece un cuadro que pide la IP de la Raspberry (con la última escrita) y tiene los botones Conectar, Reintentar y Más opciones.",
+            "El cuadro aparece solo al abrir la app y también si la página falla al cargar; ya no hace falta tocar nada antes.",
+        ],
+    },
+    {
+        "version": "3.10.6", "fecha": "2026-12-09", "titulo": "APK: cambiar la dirección del servidor siempre se puede",
+        "cambios": [
+            "APK 1.2.4: mantené apretada 2 segundos la esquina superior izquierda de la pantalla (o la tecla Menú) para abrir las direcciones del servidor, aunque la página no cargue.",
+            "La pantalla \"No se pudo conectar\" explica que en tablets y Androids viejos hay que usar la IP en vez de rebelion.local.",
+            "Los campos de dirección usan teclado de URL.",
+        ],
+    },
+    {
+        "version": "3.10.5", "fecha": "2026-12-09", "titulo": "Compatibilidad con tablets viejas (Fire HD 8, Android 5)",
+        "cambios": [
+            "APK 1.2.3: se puede instalar desde Android 5.1 (Fire OS 5, p. ej. Fire HD 8 de 7.ª generación); antes pedía Android 6.",
+            "Nueva página /diagnostico: dice si el navegador o WebView de un dispositivo viejo puede usar la app. Funciona sin iniciar sesión.",
+            "Aviso en pantalla cuando el navegador es demasiado viejo para la app.",
+            "Se evitaron funciones de JavaScript y CSS muy nuevas (hay alternativas para navegadores viejos).",
+        ],
+    },
     {
         "version": "3.10.4", "fecha": "2026-12-09", "titulo": "Agenda: horarios que pasan la medianoche",
         "cambios": [

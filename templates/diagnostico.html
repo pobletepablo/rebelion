@@ -1,0 +1,36 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diagnóstico · Rebelión</title>
+<style>body{font-family:sans-serif;background:#171717;color:#eee;margin:0;padding:16px;max-width:640px}
+h1{font-size:1.3rem}table{width:100%;border-collapse:collapse}td{padding:8px 4px;border-bottom:1px solid #333}
+.ok{color:#5fd38d;font-weight:bold}.no{color:#ff8a7a;font-weight:bold}.box{padding:12px;border-radius:10px;margin:12px 0;background:#262626}
+code{word-break:break-all;color:#bbb}</style></head><body>
+<h1>Diagnóstico del navegador</h1>
+<div class="box" id="veredicto">Revisando…</div>
+<table id="tabla"></table>
+<p>Navegador: <code id="ua"></code></p>
+<p><a style="color:#e5a323" href="/">Ir a Rebelión</a></p>
+<script>
+/* Escrito en JavaScript antiguo (ES5) a propósito: tiene que funcionar justo donde la app no funciona. */
+(function(){
+  var filas=[];
+  function prueba(nombre,fn,critica){var ok=false;try{ok=!!fn()}catch(e){ok=false}filas.push({n:nombre,ok:ok,c:critica})}
+  prueba('Variables CSS',function(){return window.CSS&&CSS.supports&&CSS.supports('--a','0')},true);
+  prueba('Grillas CSS (grid)',function(){return window.CSS&&CSS.supports&&CSS.supports('display','grid')},true);
+  prueba('Promesas',function(){return typeof Promise!=='undefined'},true);
+  prueba('fetch',function(){return typeof fetch==='function'},true);
+  prueba('JavaScript moderno (async/await)',function(){new Function('return async function(){await 1}');return true},true);
+  prueba('Funciones flecha y const/let',function(){new Function('const a=(x)=>x;let b=a(1);return b');return true},true);
+  prueba('Dibujo en canvas (vales)',function(){var c=document.createElement('canvas');return c.getContext('2d')&&c.toDataURL('image/png').indexOf('data:image/png')===0},false);
+  prueba('Vista previa de impresión en iframe',function(){return 'srcdoc' in document.createElement('iframe')},false);
+  prueba('URLSearchParams',function(){return typeof URLSearchParams!=='undefined'},false);
+  prueba('Separación flex (gap)',function(){return window.CSS&&CSS.supports&&CSS.supports('gap','1px')},false);
+  var fallan=0,criticas=0,html='';
+  for(var i=0;i<filas.length;i++){var f=filas[i];if(!f.ok){fallan++;if(f.c)criticas++}
+    html+='<tr><td>'+f.n+'</td><td class="'+(f.ok?'ok':'no')+'">'+(f.ok?'Sí':'No')+'</td></tr>'}
+  document.getElementById('tabla').innerHTML=html;
+  document.getElementById('ua').textContent=navigator.userAgent;
+  var v=document.getElementById('veredicto');
+  if(criticas===0){v.innerHTML='<span class="ok">Compatible.</span> Este navegador puede usar Rebelión Stock'+(fallan?' (algunas funciones menores pueden verse distintas).':'.')}
+  else{v.innerHTML='<span class="no">Navegador demasiado viejo.</span> Le faltan funciones que la app necesita ('+criticas+'). Hay que actualizar el WebView o usar otro navegador más nuevo en esta tablet.'}
+})();
+</script></body></html>

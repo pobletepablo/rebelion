@@ -1,5 +1,20 @@
 # Historial de versiones — Rebelión Stock
 
+## 3.10.8 — 2026-12-09 · Venta en horizontal más parecida a la PC
+- En horizontal se ve la barra superior compacta; productos a la izquierda, carrito y total a la derecha, pago en una barra abajo.
+
+## 3.10.7 — 2026-12-09 · APK: si no conecta, pregunta qué IP usar
+- APK 1.2.5: sin conexión aparece un cuadro que pide la IP de la Raspberry (Conectar / Reintentar / Más opciones).
+
+## 3.10.6 — 2026-12-09 · APK: cambiar la dirección del servidor siempre se puede
+- APK 1.2.4: mantener apretada 2 s la esquina superior izquierda (o la tecla Menú) abre las direcciones del servidor, aunque la página no cargue.
+- La pantalla "No se pudo conectar" explica que en tablets y Androids viejos hay que usar la IP en vez de rebelion.local.
+
+## 3.10.5 — 2026-12-09 · Compatibilidad con tablets viejas (Fire HD 8, Android 5)
+- APK 1.2.3 instalable desde Android 5.1 (minSdk 22).
+- Página /diagnostico y aviso para navegadores demasiado viejos.
+- Menos dependencia de JavaScript/CSS muy nuevos.
+
 ## 3.10.4 — 2026-12-09 · Agenda: horarios que pasan la medianoche
 - Se pueden cargar actividades de 17:00 a 00:00 (el fin menor que el inicio vale como "al día siguiente").
 
