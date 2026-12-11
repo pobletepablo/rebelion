@@ -96,6 +96,9 @@ def copia_completa():
             for foto in PRODUCT_IMAGE_DIR.iterdir():
                 if foto.is_file():
                     z.write(foto, f"datos/productos/{foto.name}")
+            imagen_ticket = DATA_DIR / "ticket_imagen.png"
+            if imagen_ticket.is_file():
+                z.write(imagen_ticket, "datos/ticket_imagen.png")
     finally:
         temporal.unlink(missing_ok=True)
     memoria.seek(0)

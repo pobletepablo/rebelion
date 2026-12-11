@@ -1,9 +1,43 @@
 """Historial de versiones. Fuente única: se muestra en /versiones.
 Agregar cada versión nueva ARRIBA de la lista. CHANGELOG.md es una copia legible."""
 
-VERSION = "3.10.8"
+VERSION = "3.13.0"
 
 CAMBIOS = [
+    {
+        "version": "3.13.0", "fecha": "2026-12-11", "titulo": "Arqueo y ajustes de caja",
+        "cambios": [
+            "Arqueo de caja: se escribe lo que hay realmente y el sistema muestra al instante la diferencia con lo que dice la caja (sobran / faltan). Al confirmar, la diferencia queda guardada como ajuste y la caja coincide con lo contado.",
+            "Ingreso o egreso suelto: plata que entró o salió sin pasar por una venta ni por un gasto de evento, siempre con motivo obligatorio.",
+            "Historial de ajustes con quién lo cargó, lo que decía el sistema y lo contado; los ajustes se pueden eliminar. Solo el administrador los ve y los carga.",
+            "La caja disponible del inicio, de Caja y del Excel suma los ajustes; el Excel trae una hoja nueva \"Ajustes\".",
+        ],
+    },
+    {
+        "version": "3.12.0", "fecha": "2026-12-10", "titulo": "Tickets temáticos: imagen propia, tamaño y fondo",
+        "cambios": [
+            "En Ajustes se puede subir cualquier imagen (foto o dibujo) para reemplazar el logo de Rebelión en los tickets. Se achica sola; hay un botón para volver al logo original.",
+            "El tamaño del logo ahora es un deslizador (15 a 48 mm) con vista previa.",
+            "La misma imagen puede ir de fondo del vale y del comprobante, con deslizadores de contraste y de claridad. La imagen se pasa a puntos (la impresora es de un solo color) y el texto lleva un borde blanco para leerse bien.",
+            "Con fondo, el comprobante se imprime como imagen. El balance del evento no lleva fondo.",
+        ],
+    },
+    {
+        "version": "3.11.0", "fecha": "2026-12-10", "titulo": "Vale único por venta y ventas sin cargo",
+        "cambios": [
+            "Vale único: cada venta imprime UN solo vale con la lista de productos (2 x Fernet con coca, 1 x Pizza) en letra más chica, en vez de un vale por unidad. Gasta mucho menos papel. En Ajustes se puede elegir el tamaño de la lista o volver a un vale por unidad.",
+            "Venta sin cargo: nuevo botón \"Sin cargo\" junto a Efectivo y Transferencia. Descuenta del stock pero no suma a la caja. Pide confirmación (\"Esta venta será SIN CARGO… ¿Confirmar?\"), el botón cambia a \"Registrar SIN CARGO\".",
+            "Las ventas sin cargo quedan registradas con quién las cargó: se ven en la lista de ventas, en el evento (cantidad y costo) y en el balance impreso. El ticket es igual al resto, con Pago: Sin cargo y total $0.",
+        ],
+    },
+    {
+        "version": "3.10.9", "fecha": "2026-12-10", "titulo": "Eliminar eventos, editar gastos y productos sin vale",
+        "cambios": [
+            "Eliminar un evento completo (con sus ventas, gastos y movimientos), con opción de devolver el stock. Deja de sumar en la caja y los reportes; hace una copia de seguridad antes. Pensado para eventos de prueba.",
+            "Los gastos de la caja y del evento se pueden editar (concepto, categoría, monto, evento y notas).",
+            "Nueva opción en cada producto: \"No se imprime\". Se vende y descuenta stock, pero no genera vale; si una venta tiene solo productos así, no se imprime nada.",
+        ],
+    },
     {
         "version": "3.10.8", "fecha": "2026-12-09", "titulo": "Venta en horizontal más parecida a la PC",
         "cambios": [

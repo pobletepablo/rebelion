@@ -32,7 +32,9 @@
     <div class="payment-toggle">
       <label class="payment-option"><input type="radio" name="medio_pago" value="transferencia" checked><span>💳 Transferencia</span></label>
       <label class="payment-option"><input type="radio" name="medio_pago" value="efectivo"><span>💵 Efectivo</span></label>
+      <label class="payment-option is-free"><input type="radio" name="medio_pago" value="sin_cargo"><span>🎁 Sin cargo</span></label>
     </div>
+    <input type="hidden" name="confirmo_sin_cargo" id="confirmoSinCargo" value="">
     <button class="button sale-submit" id="submitSale">Registrar venta</button>
   </div>
 </form>
@@ -66,14 +68,28 @@ function update(){
   const selected=new Map();
   rows.querySelectorAll('.sale-row').forEach(r=>{const t=tileOf(r.dataset.id),qty=Math.max(0,Number(r.querySelector('.qty-input').value||0)),sub=qty*Number(t.dataset.price);total+=sub;r.querySelector('.row-total').textContent=money(sub);if(qty>0)selected.set(r.dataset.id,qty)});
   tiles.forEach(t=>{const qty=selected.get(t.dataset.id)||0;t.classList.toggle('is-selected',qty>0);const badge=t.querySelector('.product-qty-badge');if(badge){badge.textContent=qty>0?String(qty):'';badge.hidden=qty<=0;}});
-  document.getElementById('saleTotal').textContent=money(total);
+  document.getElementById('saleTotal').textContent=esSinCargo()?'Sin cargo':money(total);
 }
+/* "Sin cargo": la venta descuenta stock pero no suma a la caja. Cambia el aspecto y pide confirmación. */
+const esSinCargo=()=>form.elements.medio_pago.value==='sin_cargo';
+function modoPago(){
+  const libre=esSinCargo(),btn=document.getElementById('submitSale');
+  btn.textContent=libre?'Registrar SIN CARGO':'Registrar venta';
+  btn.classList.toggle('is-free',libre);
+  document.getElementById('confirmoSinCargo').value='';
+  update();
+}
+form.querySelectorAll('input[name=medio_pago]').forEach(r=>r.addEventListener('change',modoPago));
 tiles.forEach(t=>t.addEventListener('click',()=>addProduct(t)));
 form.addEventListener('submit',e=>{
   if(!rows.children.length){e.preventDefault();alert('Tocá un producto para agregarlo a la venta.');return}
+  if(esSinCargo()){
+    if(!confirm('Esta venta será SIN CARGO.\n\nNo suma a la caja, pero sí descuenta del stock y queda registrada.\n\n¿Confirmar?')){e.preventDefault();return}
+    document.getElementById('confirmoSinCargo').value='1';
+  }
   document.getElementById('submitSale').disabled=true;
 });
-window.addEventListener('pageshow',()=>{document.getElementById('submitSale').disabled=false});
+window.addEventListener('pageshow',()=>{document.getElementById('submitSale').disabled=false;modoPago()});
 
 /* Después de registrar una venta se imprime sola, sin abrir la pestaña del ticket. */
 (async function(){
@@ -102,7 +118,7 @@ window.addEventListener('pageshow',()=>{document.getElementById('submitSale').di
     const r=await fetch('/ventas/'+encodeURIComponent(id)+'/imprimir.json',{credentials:'same-origin'});
     if(!r.ok)throw new Error('respuesta '+r.status);
     const n=await RebelionVale.imprimirVenta(await r.json());
-    mostrar('Venta #'+id+' registrada · '+(n>1?n+' vales enviados.':'enviada a la impresora.'),false,true);
+    mostrar('Venta #'+id+' registrada · '+(n===0?'sin vale (productos marcados "No se imprime").':(n>1?n+' vales enviados.':'enviada a la impresora.')),false,true);
   }catch(e){
     mostrar('Venta #'+id+' registrada, pero no se pudo imprimir ('+e.message+').',true,true);
     const a=document.createElement('a');a.href='/ventas/'+encodeURIComponent(id)+'/ticket';a.textContent='Abrir el ticket';box.append(a);

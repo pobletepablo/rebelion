@@ -8,7 +8,7 @@
 
 <div class="dashboard-grid">
   <div class="dashboard-finance">
-    <div class="card dashboard-card"><span>💰 Caja disponible</span><strong>{{ caja_disponible|money }}</strong><small>Ventas + bonos − gastos</small></div>
+    <div class="card dashboard-card"><span>💰 Caja disponible</span><strong>{{ caja_disponible|money }}</strong><small>Ventas + bonos − gastos ± ajustes</small></div>
     <div class="card dashboard-card"><span>💸 Gastos</span><strong class="danger-text">{{ gastos_total|money }}</strong></div>
   </div>
 
@@ -35,7 +35,7 @@
       <div>
         <h3>Últimas ventas</h3>
         {% for v in resumen['ultimas'] %}
-        <div class="mini-row"><span>#{{ v['id'] }} · {{ v['fecha_hora'][11:16] }} · {{ 'Efectivo' if v['medio_pago']=='efectivo' else 'Transf.' }}</span><strong>{{ v['total']|money }}</strong></div>
+        <div class="mini-row"><span>#{{ v['id'] }} · {{ v['fecha_hora'][11:16] }} · {{ {'efectivo':'Efectivo','sin_cargo':'Sin cargo'}.get(v['medio_pago'],'Transf.') }}</span><strong>{{ v['total']|money }}</strong></div>
         {% else %}<p class="muted">Todavía no hay ventas.</p>{% endfor %}
       </div>
       <div>

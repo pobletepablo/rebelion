@@ -542,3 +542,34 @@ header nav a.nav-venta:hover{color:#fff;filter:brightness(1.1)}
   body.pos-page .payment-toggle>*{width:auto;min-width:0;white-space:nowrap;font-size:.9rem;padding:8px 10px}
   body.pos-page .sale-submit{grid-column:auto;flex:1 1 auto;min-height:44px;margin-left:auto}
 }
+
+/* Venta sin cargo */
+.payment-option.is-free input:checked+span{border-color:#e5a323;background:rgba(229,163,35,.2);color:#ffd88a}
+.sale-submit.is-free{background:#b9770e;border-color:#b9770e}
+/* Tres medios de pago en una sola fila (vertical) */
+@media(max-width:820px){
+  body.pos-page .payment-toggle{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  body.pos-page .payment-toggle>*{min-width:0}
+  body.pos-page .payment-option span{font-size:.78rem;padding:8px 2px}
+}
+/* Horizontal angosto: se achican los botones para que entre también el motivo */
+@media (orientation:landscape) and (max-height:560px) and (max-width:820px){
+  body.pos-page .payment-section>div:first-child{display:none}
+  body.pos-page .payment-toggle{display:flex;gap:4px}
+  body.pos-page .payment-toggle>*{padding:8px 6px;font-size:.8rem}
+  body.pos-page .payment-option span{padding:8px 6px;font-size:.8rem}
+  body.pos-page .sale-submit{flex:1 1 110px;min-width:0;font-size:.9rem;padding:4px 8px}
+}
+
+/* Imagen de los tickets */
+.imagen-ticket{margin:0 0 18px}
+.imagen-fila{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.imagen-actual{width:120px;height:120px;object-fit:contain;background:#fff;border:1px solid var(--border-strong);border-radius:8px;padding:4px}
+.imagen-fila>div{flex:1 1 220px;min-width:0}
+
+/* Arqueo de caja */
+.arqueo-esperado{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px}
+.arqueo-esperado strong{font-size:1.25rem}
+.arqueo-dif{padding:10px 12px;border-radius:8px;margin:4px 0 10px;font-weight:700;border:1px dashed var(--border)}
+.arqueo-dif.ok,.arqueo-dif.sobra{color:var(--success);border-color:var(--success)}
+.arqueo-dif.falta{color:var(--danger);border-color:var(--danger)}

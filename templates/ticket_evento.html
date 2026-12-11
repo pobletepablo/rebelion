@@ -3,7 +3,7 @@
 <body>
 <div class="print-actions"><button onclick="imprimirTicket()">🖨 Imprimir balance</button><a class="secondary" href="{{ url_for('evento', evento_id=evento['id']) }}">Volver al evento</a></div>
 <main class="ticket">
-{% if textos['ticket_logo']=='1' %}<img src="{{ url_for('static', filename='logo_ticket.png') }}" alt="Rebelión" class="ticket-logo" style="width:{{ textos['ticket_logo_width'] }}mm">{% endif %}
+{% if textos['ticket_logo']=='1' %}<img src="{{ ticket_logo_url() }}" alt="Rebelión" class="ticket-logo" style="width:{{ textos['ticket_logo_width'] }}mm">{% endif %}
 <h2>{{ textos['balance_titulo'] }}</h2>
 <div class="center"><strong>{{ evento['nombre'] }}</strong><br>{{ evento['fecha'] }}</div>
 <div class="line"></div>
@@ -13,6 +13,7 @@
 <div class="ticket-row"><span>Transferencias</span><span>{{ transferencia|money }}</span></div>
 <div class="ticket-row"><span>Efectivo</span><span>{{ efectivo|money }}</span></div>
 <div class="ticket-row ticket-total"><span>RECAUDACIÓN</span><span>{{ recaudacion|money }}</span></div>
+{% if sin_cargo['n'] %}<div class="ticket-row"><span>Sin cargo ({{ sin_cargo['n'] }}) · costo</span><span>{{ sin_cargo['costo']|money }}</span></div>{% endif %}
 <div class="line"></div>
 <strong>GASTOS</strong>
 {% for g in gastos %}<div class="ticket-row"><span>{{ g['concepto'] }}</span><span>-{{ g['monto']|money }}</span></div>{% else %}<div>Sin gastos</div>{% endfor %}

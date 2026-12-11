@@ -236,15 +236,27 @@ def init_db():
     _ensure_column(db, "productos", "merma_pct", "REAL NOT NULL DEFAULT 0")
     # 0 = se guarda en stock pero no aparece en Venta (botellas, packs, insumos que no se venden sueltos)
     _ensure_column(db, "productos", "vendible", "INTEGER NOT NULL DEFAULT 1")
+    # 0 = se vende y descuenta stock, pero no genera vale ni ticket (agua, snacks, etc.)
+    _ensure_column(db, "productos", "imprime", "INTEGER NOT NULL DEFAULT 1")
     # tamaño (ml) de la última botella cargada de un insumo: sirve para mostrar el stock en botellas
     _ensure_column(db, "productos", "botella_ml", "REAL NOT NULL DEFAULT 0")
     # los movimientos de una venta quedan ligados a ella para poder anularla
     _ensure_column(db, "movimientos", "venta_id", "INTEGER")
+    # ventas "sin cargo": se descuentan del stock pero no suman a la caja; el motivo y quién las hizo quedan anotados
+    _ensure_column(db, "ventas", "motivo", "TEXT DEFAULT ''")
+    _ensure_column(db, "ventas", "usuario", "TEXT DEFAULT ''")
     db.executescript("""
     CREATE TABLE IF NOT EXISTS ventas_anuladas (
         id INTEGER PRIMARY KEY, evento_id INTEGER NOT NULL, fecha_hora TEXT NOT NULL,
         medio_pago TEXT NOT NULL, total REAL NOT NULL,
         anulada_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, motivo TEXT DEFAULT '', usuario TEXT DEFAULT ''
+    );
+    -- Ajustes manuales de la caja: monto con signo (+ suma, − resta). tipo: ingreso | egreso | arqueo.
+    -- En un arqueo se guarda también lo que decía el sistema y lo que se contó.
+    CREATE TABLE IF NOT EXISTS ajustes_caja (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, fecha_hora TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        tipo TEXT NOT NULL, monto REAL NOT NULL, motivo TEXT NOT NULL DEFAULT '', usuario TEXT DEFAULT '',
+        esperado REAL, contado REAL
     );
     CREATE TABLE IF NOT EXISTS venta_items_anulados (
         id INTEGER PRIMARY KEY AUTOINCREMENT, venta_id INTEGER NOT NULL, producto_id INTEGER NOT NULL,

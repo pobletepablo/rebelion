@@ -68,7 +68,7 @@
       <td data-label="Fecha">{{ e['fecha'] }}</td>
       <td data-label="Bono" class="num">{{ e['bono_rebelion']|money }}</td>
       <td data-label="Recaudación" class="num">{{ e['recaudacion']|money }}</td>
-      <td class="actions"><a class="button small" href="{{ url_for('evento', evento_id=e['id']) }}">Ver</a></td>
+      <td class="actions"><a class="button small" href="{{ url_for('evento', evento_id=e['id']) }}">Ver</a> {% if es_admin %}<a class="button small danger-outline" href="{{ url_for('eliminar_evento', evento_id=e['id']) }}">Eliminar</a>{% endif %}</td>
     </tr>{% endfor %}
     </tbody>
   </table>

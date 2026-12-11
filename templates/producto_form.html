@@ -75,6 +75,11 @@
     <p class="hint">Marcalo para botellas, packs o gaseosas que querés tener en el stock pero no aparecen en la pantalla de Venta.</p>
   </div>
 
+  <div id="imprimeBox">
+    <label class="check-row"><input type="checkbox" name="no_imprime" value="1" id="noImprime" {{ 'checked' if producto and not producto['imprime'] }}> No se imprime (sin vale ni ticket)</label>
+    <p class="hint">Marcalo para productos que no necesitan vale (agua, snacks, etc.). Se venden y descuentan stock igual, pero no generan vale. Si una venta tiene solo productos así, no se imprime nada.</p>
+  </div>
+
   <div id="precioBox">
     <label for="precio" id="precioLabel">Precio de venta ($)</label>
     <input id="precio" type="number" name="precio" step="0.01" min="0" inputmode="decimal" value="{{ producto['precio'] if producto else '' }}">
@@ -131,6 +136,7 @@ function toggleStockMode(){
   show('vendibleBox',simple);
   const vend=!$('noSeVende').checked||!simple;
   show('precioBox',!vol&&vend);
+  show('imprimeBox',!vol&&(rec||vend));
   show('recetaBox',rec);
   show('stockMinBox',simple&&!libre||vol);
   $('stockMinLabel').textContent=vol?(BOT>0?'Stock mínimo (botellas)':'Stock mínimo (litros)'):'Stock mínimo';

@@ -3,11 +3,57 @@
 {% block content %}
 <div class="page-header"><h1>Caja</h1><a href="{{ url_for('exportar_caja') }}" class="button excel">📥 Excel</a></div>
 
-<div class="hero-stat"><span>💰 Caja disponible</span><strong>{{ disponible|money }}</strong><small>Ventas + bonos − gastos</small></div>
+<div class="hero-stat"><span>💰 Caja disponible</span><strong>{{ disponible|money }}</strong><small>Ventas + bonos − gastos ± ajustes</small></div>
 <div class="stat-row">
   <div class="card"><span>Recaudación</span><strong>{{ total_recaudado|money }}</strong></div>
   <div class="card"><span>🎟 Bonos</span><strong>{{ total_bonos|money }}</strong></div>
   <div class="card"><span>💸 Gastos</span><strong class="danger-text">{{ total_gastos|money }}</strong></div>
+  {% if ajustes %}<div class="card"><span>🧮 Ajustes</span><strong class="{{ 'success-text' if total_ajustes > 0 else ('danger-text' if total_ajustes < 0) }}">{{ '+' if total_ajustes > 0 }}{{ total_ajustes|money }}</strong></div>{% endif %}
+</div>
+
+<div class="section" id="arqueo">
+  <h2>Arqueo de caja</h2>
+  <p class="muted">Contá todo lo que hay de verdad (efectivo y lo que tenés en la cuenta) y escribilo acá. El sistema calcula la diferencia con lo que dice la caja y la guarda como ajuste, para que las dos cuentas coincidan.</p>
+  <form method="POST" action="{{ url_for('arqueo_caja') }}" class="form" id="formArqueo">
+    <div class="arqueo-esperado"><span>El sistema dice</span><strong id="arqEsperado" data-valor="{{ disponible }}">{{ disponible|money }}</strong></div>
+    <label for="contado">Lo que hay realmente</label>
+    <div class="input-prefix"><span>$</span><input id="contado" type="number" name="contado" min="0" step="0.01" inputmode="decimal" required></div>
+    <div class="arqueo-dif" id="arqDif" aria-live="polite">Escribí lo contado para ver la diferencia.</div>
+    <label for="motivo_arqueo">Nota (opcional)</label>
+    <input id="motivo_arqueo" name="motivo" maxlength="120" placeholder="Ej: faltó el vuelto de la barra">
+    <button class="button">Registrar arqueo</button>
+  </form>
+</div>
+
+<div class="section" id="ajustes">
+  <h2>Ingreso o egreso suelto</h2>
+  <p class="muted">Para plata que entró o salió sin pasar por una venta ni por un gasto de evento (un aporte, un retiro). Siempre lleva un motivo.</p>
+  <form method="POST" action="{{ url_for('nuevo_ajuste_caja') }}" class="form">
+    <label for="tipo_ajuste">Tipo</label>
+    <select id="tipo_ajuste" name="tipo"><option value="ingreso">➕ Ingreso (suma a la caja)</option><option value="egreso">➖ Egreso (resta de la caja)</option></select>
+    <label for="monto_ajuste">Monto</label>
+    <div class="input-prefix"><span>$</span><input id="monto_ajuste" type="number" name="monto" min="0.01" step="0.01" inputmode="decimal" required></div>
+    <label for="motivo_ajuste">Motivo</label>
+    <input id="motivo_ajuste" name="motivo" maxlength="120" placeholder="Ej: aporte de un compañero" required>
+    <button class="button secondary">Registrar ajuste</button>
+  </form>
+
+  <h3 class="sub-title">Historial de ajustes</h3>
+  {% if ajustes %}
+  <table class="stack">
+    <thead><tr><th>Fecha / Hora</th><th>Tipo</th><th>Detalle</th><th>Cargado por</th><th class="num">Monto</th><th></th></tr></thead>
+    <tbody>
+    {% for a in ajustes %}<tr>
+      <td data-label="Fecha">{{ a['fecha_hora'] }}</td>
+      <td data-label="Tipo">{{ {'arqueo':'🧮 Arqueo','ingreso':'➕ Ingreso','egreso':'➖ Egreso'}.get(a['tipo'], a['tipo']) }}</td>
+      <td class="title">{% if a['tipo']=='arqueo' %}<strong>Sistema {{ a['esperado']|money }} · contado {{ a['contado']|money }}</strong>{% if a['motivo'] %}<span class="stock-sub" style="display:block">{{ a['motivo'] }}</span>{% endif %}{% else %}<strong>{{ a['motivo'] }}</strong>{% endif %}</td>
+      <td data-label="Cargado por">{{ a['usuario'] or '—' }}</td>
+      <td data-label="Monto" class="num {{ 'success-text' if a['monto'] > 0 else ('danger-text' if a['monto'] < 0) }}">{{ '+' if a['monto'] > 0 }}{{ a['monto']|money }}</td>
+      <td class="actions"><form method="POST" action="{{ url_for('eliminar_ajuste_caja', ajuste_id=a['id']) }}" onsubmit="return confirm('¿Eliminar este ajuste? La caja vuelve a calcularse sin él.')"><button class="button small danger-outline">Eliminar</button></form></td>
+    </tr>{% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">Todavía no hay ajustes.</p>{% endif %}
 </div>
 
 <div class="section">
@@ -36,10 +82,31 @@
       <td data-label="Categoría">{{ g['categoria'] }}</td>
       <td data-label="Evento">{{ g['evento_nombre'] or 'General' }}</td>
       <td data-label="Monto" class="num danger-text">{{ g['monto']|money }}</td>
-      <td class="actions"><form method="POST" action="{{ url_for('eliminar_gasto', gasto_id=g['id']) }}" onsubmit="return confirm('¿Eliminar este gasto?')"><button class="button small danger-outline">Eliminar</button></form></td>
+      <td class="actions"><a class="button small secondary" href="{{ url_for('editar_gasto', gasto_id=g['id']) }}">Editar</a> <form method="POST" action="{{ url_for('eliminar_gasto', gasto_id=g['id']) }}" onsubmit="return confirm('¿Eliminar este gasto?')"><button class="button small danger-outline">Eliminar</button></form></td>
     </tr>{% endfor %}
     </tbody>
   </table>
   {% else %}<p class="muted">Todavía no hay gastos.</p>{% endif %}
 </div>
+<script>
+(function(){
+  const f=document.getElementById('formArqueo'),inp=document.getElementById('contado'),dif=document.getElementById('arqDif');
+  const esperado=parseFloat(document.getElementById('arqEsperado').getAttribute('data-valor'))||0;
+  const money=n=>'$'+Math.abs(n).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+  function calcular(){
+    if(inp.value===''){dif.textContent='Escribí lo contado para ver la diferencia.';dif.className='arqueo-dif';return null}
+    const d=Math.round((parseFloat(inp.value)-esperado)*100)/100;
+    if(d===0){dif.textContent='La caja coincide: no hay diferencia.';dif.className='arqueo-dif ok'}
+    else if(d>0){dif.textContent='Sobran '+money(d)+' (se suma a la caja)';dif.className='arqueo-dif sobra'}
+    else{dif.textContent='Faltan '+money(d)+' (se resta de la caja)';dif.className='arqueo-dif falta'}
+    return d;
+  }
+  inp.addEventListener('input',calcular);
+  f.addEventListener('submit',e=>{
+    const d=calcular();if(d===null)return;
+    const msg=d===0?'La caja coincide. ¿Registrar el arqueo sin diferencia?':'El sistema dice '+money(esperado)+' y contaste '+money(parseFloat(inp.value))+'.\n'+(d>0?'Sobran ':'Faltan ')+money(d)+'.\n\nSe va a guardar como ajuste y la caja quedará en '+money(parseFloat(inp.value))+'. ¿Registrar el arqueo?';
+    if(!confirm(msg))e.preventDefault();
+  });
+})();
+</script>
 {% endblock %}

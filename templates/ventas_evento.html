@@ -12,7 +12,8 @@
   {% for v in ventas %}
   <div class="list-item">
     <div>
-      <strong>#{{ v['id'] }} · {{ v['fecha_hora'][11:16] }}{% if session.get('es_admin') %} · {{ v['total']|money }} · {{ v['medio_pago']|capitalize }}{% endif %}</strong>
+      <strong>#{{ v['id'] }} · {{ v['fecha_hora'][11:16] }}{% if v['medio_pago']=='sin_cargo' %} · 🎁 Sin cargo{% elif session.get('es_admin') %} · {{ v['total']|money }} · {{ v['medio_pago']|pago }}{% endif %}</strong>
+      {% if v['medio_pago']=='sin_cargo' and v['usuario'] %}<small>Lo cargó {{ v['usuario'] }}</small>{% endif %}
       <small>{% for d in detalle[v['id']] %}{{ d['cantidad']|int_fmt }} × {{ d['nombre'] }}{{ ', ' if not loop.last }}{% endfor %}</small>
     </div>
     {% if abierto %}

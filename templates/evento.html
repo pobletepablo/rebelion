@@ -17,6 +17,7 @@
   <div class="card"><span>💵 Efectivo</span><strong>{{ efectivo|money }}</strong></div>
   <div class="card"><span>💳 Transferencia</span><strong>{{ transferencia|money }}</strong></div>
   <div class="card"><span>💸 Gastos</span><strong class="danger-text">{{ total_gastos_evento|money }}</strong></div>
+  {% if sin_cargo['n'] %}<div class="card"><span>🎁 Sin cargo</span><strong>{{ sin_cargo['n'] }} {{ 'venta' if sin_cargo['n']==1 else 'ventas' }}</strong><small>Costo {{ sin_cargo['costo']|money }} · no suman a la caja</small></div>{% endif %}
   <div class="card"><span>Resultado</span><strong>{{ resultado_evento|money }}</strong><small>Tras costos, pérdidas, gastos y bono</small></div>
 </div>
 
@@ -26,6 +27,7 @@
   {% if es_admin %}<a class="button secondary danger-outline" href="{{ url_for('nueva_perdida', evento_id=evento['id']) }}">Registrar pérdida</a>{% endif %}
   {% endif %}
   <a class="button secondary" href="{{ url_for('ticket_evento', evento_id=evento['id']) }}" target="_blank" rel="noopener">🖨 Balance</a>
+  {% if es_admin %}<a class="button secondary danger-outline" href="{{ url_for('eliminar_evento', evento_id=evento['id']) }}">Eliminar evento</a>{% endif %}
 </div>
 {% if abierto and es_admin %}
 <div class="section">
@@ -100,7 +102,7 @@
       <td data-label="Categoría">{{ g['categoria'] }}</td>
       <td data-label="Monto" class="num danger-text">{{ g['monto']|money }}</td>
       <td data-label="Notas">{{ g['notas'] or '—' }}</td>
-      {% if es_admin %}<td class="actions"><form method="POST" action="{{ url_for('eliminar_gasto', gasto_id=g['id']) }}" onsubmit="return confirm('¿Eliminar este gasto?')"><input type="hidden" name="volver" value="evento"><button class="button small danger-outline" aria-label="Eliminar">×</button></form></td>{% endif %}
+      {% if es_admin %}<td class="actions"><a class="button small secondary" href="{{ url_for('editar_gasto', gasto_id=g['id'], volver='evento') }}">Editar</a> <form method="POST" action="{{ url_for('eliminar_gasto', gasto_id=g['id']) }}" onsubmit="return confirm('¿Eliminar este gasto?')"><input type="hidden" name="volver" value="evento"><button class="button small danger-outline" aria-label="Eliminar">×</button></form></td>{% endif %}
     </tr>{% endfor %}
     </tbody>
   </table>
@@ -150,7 +152,7 @@
     {% for v in ventas %}<tr>
       <td class="title"><strong>#{{ v['id'] }}</strong></td>
       <td data-label="Hora">{{ v['fecha_hora'] }}</td>
-      <td data-label="Pago">{% if v['medio_pago']=='efectivo' %}💵 Efectivo{% elif v['medio_pago']=='transferencia' %}💳 Transferencia{% else %}{{ v['medio_pago']|capitalize }}{% endif %}</td>
+      <td data-label="Pago">{% if v['medio_pago']=='efectivo' %}💵 Efectivo{% elif v['medio_pago']=='transferencia' %}💳 Transferencia{% elif v['medio_pago']=='sin_cargo' %}🎁 Sin cargo{% if v['usuario'] %}<span class="stock-sub">Lo cargó {{ v['usuario'] }}</span>{% endif %}{% else %}{{ v['medio_pago']|pago }}{% endif %}</td>
       <td data-label="Total" class="num"><strong>{{ v['total']|money }}</strong></td>
     </tr>{% else %}<tr><td class="empty" colspan="4"><span class="muted">Sin ventas.</span></td></tr>{% endfor %}
     </tbody>

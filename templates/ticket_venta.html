@@ -4,19 +4,19 @@
 <div class="print-actions"><button onclick="imprimirTicket()">🖨 {{ 'Reimprimir vales' if textos['ticket_modo']=='vale' else 'Imprimir' }}</button><a class="secondary" href="{{ url_for('nueva_venta', evento_id=venta['evento_id']) }}">Nueva venta</a></div>
 <main class="ticket">
 {% if textos['ticket_modo']=='vale' %}
-<div id="valesVista"></div>
+<div id="valesVista">{% if not vales %}<p style="padding:14px;text-align:center">Esta venta no lleva vales: sus productos están marcados como "No se imprime".</p>{% endif %}</div>
 {% else %}
-{% if textos['ticket_logo']=='1' %}<img src="{{ url_for('static', filename='logo_ticket.png') }}" alt="Rebelión" class="ticket-logo" style="width:{{ textos['ticket_logo_width'] }}mm">{% endif %}
+{% if textos['ticket_logo']=='1' %}<img src="{{ ticket_logo_url() }}" alt="Rebelión" class="ticket-logo" style="width:{{ textos['ticket_logo_width'] }}mm">{% endif %}
 <pre class="ticket-texto" style="font-size:{{ (175/(0.6*ancho))|round(1) }}px">{{ texto }}</pre>
 {% endif %}
 </main>
 <script src="{{ url_for('static', filename='vale.js') }}"></script>
 <script>
-const DATOS={{ {"modo":textos['ticket_modo'],"texto":texto,"fs":(175/(0.6*ancho))|round(1),"vale":vale,"vales":vales,"logo_url":url_for('static', filename='logo_ticket.png')}|tojson }};
+const DATOS={{ {"modo":textos['ticket_modo'],"texto":texto,"fs":(175/(0.6*ancho))|round(1),"vale":vale,"vales":vales,"logo_url":ticket_logo_url(),"cols":ancho}|tojson }};
 function imprimirTicket(){RebelionVale.imprimirVenta(DATOS)}
 if(DATOS.modo==='vale'){
   (async()=>{
-    const cfg=DATOS.vale;const logo=cfg.logo?await RebelionVale.cargarLogo(DATOS.logo_url):null;
+    const cfg=DATOS.vale;const logo=(cfg.logo||cfg.fondo)?await RebelionVale.cargarLogo(DATOS.logo_url):null;
     const box=document.getElementById('valesVista');
     DATOS.vales.forEach(v=>{const c=RebelionVale.dibujarVale(v,cfg,logo);c.style.cssText='display:block;width:100%;height:auto;margin:0 0 10px;border-bottom:1px dashed #999';box.appendChild(c)});
   })();

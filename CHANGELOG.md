@@ -1,5 +1,20 @@
 # Historial de versiones — Rebelión Stock
 
+## 3.13.0 — 2026-12-11 · Arqueo y ajustes de caja
+- Arqueo de caja con diferencia en vivo, ingresos/egresos sueltos con motivo, historial y hoja "Ajustes" en el Excel.
+
+## 3.12.0 — 2026-12-10 · Tickets temáticos: imagen propia, tamaño y fondo
+- Imagen propia en lugar del logo, con tamaño regulable.
+- La imagen como fondo de vale y comprobante, con contraste y claridad.
+
+## 3.11.0 — 2026-12-10 · Vale único por venta y ventas sin cargo
+- Un solo vale por venta con la lista de productos (menos papel); tamaño de la lista y formato configurables.
+- Medio de pago "Sin cargo": descuenta stock, no suma a la caja, con confirmación y registro.
+
+## 3.10.9 — 2026-12-10 · Eliminar eventos, editar gastos y productos sin vale
+- Eliminar evento (con opción de devolver el stock) y editar gastos de la caja.
+- Opción "No se imprime" por producto: sin vale.
+
 ## 3.10.8 — 2026-12-09 · Venta en horizontal más parecida a la PC
 - En horizontal se ve la barra superior compacta; productos a la izquierda, carrito y total a la derecha, pago en una barra abajo.
 

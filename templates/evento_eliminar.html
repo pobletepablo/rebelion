@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Eliminar evento · Rebelión{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Eliminar evento</h1><a class="button secondary" href="{{ url_for('evento', evento_id=evento['id']) }}">Cancelar</a></div>
+<div class="section">
+  <h2>{{ evento['nombre'] }} <span class="muted">· {{ evento['fecha'] }}</span></h2>
+  <p>Se va a borrar el evento completo. Esto <strong>no se puede deshacer</strong> (queda una copia de seguridad automática, pero conviene estar seguro).</p>
+  <ul>
+    <li><strong>{{ r['ventas'][0] }}</strong> ventas por <strong>{{ r['ventas'][1]|money }}</strong>{% if r['anuladas'] %} (más {{ r['anuladas'] }} anuladas){% endif %}: dejan de sumar en la caja y en los reportes.</li>
+    <li><strong>{{ r['gastos'][0] }}</strong> gastos por <strong>{{ r['gastos'][1]|money }}</strong>: se borran y la caja los recupera.</li>
+    {% if r['perdidas'] %}<li><strong>{{ r['perdidas'] }}</strong> pérdidas registradas.</li>{% endif %}
+    <li>Los responsables y los movimientos de stock del evento.</li>
+  </ul>
+  <form method="POST" class="form" onsubmit="return confirm('¿Eliminar «{{ evento['nombre']|replace("'", "") }}» y todo lo suyo?')">
+    <label class="check-row"><input type="checkbox" name="devolver_stock" value="1" checked> Devolver el stock de las ventas y pérdidas</label>
+    <p class="hint">Marcado: el stock queda como estaba antes del evento (lo normal para un evento de prueba). Sin marcar: el stock actual no se toca.</p>
+    <button class="button danger">Eliminar evento</button>
+  </form>
+</div>
+{% endblock %}

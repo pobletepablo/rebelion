@@ -65,6 +65,9 @@ TICKET_DEFAULTS = {
     "ticket_cols": "32",       # caracteres por renglón del comprobante (32 = papel de 58 mm, 42 = papel de 80 mm)
     "ticket_logo": "0",        # logo desactivado por defecto para evitar bloques gráficos defectuosos
     "ticket_logo_width": "40", # ancho del logo en milímetros
+    "ticket_fondo": "0",           # usar la imagen (la subida en Ajustes o el logo) como fondo del ticket
+    "ticket_fondo_contraste": "130",  # 50..300 (%): 100 = sin cambios
+    "ticket_fondo_claridad": "55",    # 0..95 (%): cuánto se aclara el fondo hacia el blanco, para que el texto se lea
     "venta_extra_inicio": "",
     "venta_extra_pie": "",
     # --- Vale (letra grande, solo evento + ítem) ---
@@ -75,7 +78,8 @@ TICKET_DEFAULTS = {
     "vale_negrita": "1",
     "vale_mayusculas": "1",
     "vale_evento": "1",             # mostrar el nombre del evento
-    "vale_por_unidad": "1",         # un vale por cada unidad vendida (3 cervezas = 3 vales)
+    "vale_formato": "unico",        # "unico": un solo vale por venta con la lista (2 × Fernet) · "unidad": un vale por cada unidad
+    "vale_tamano_lista": "30",      # alto de letra de la lista del vale único (más chico que el vale grande)
     "vale_pie": "",                 # línea chica opcional debajo del ítem
 }
 
@@ -88,7 +92,7 @@ VALE_FUENTES = {
     "mono": ("Máquina de escribir", '"Courier New", "Roboto Mono", monospace'),
     "cursiva": ("Manuscrita", '"Comic Sans MS", "Chalkboard SE", "Comic Neue", "casual", cursive'),
 }
-VALE_CHECKS = ("ticket_logo", "vale_negrita", "vale_mayusculas", "vale_evento", "vale_por_unidad")
+VALE_CHECKS = ("ticket_logo", "ticket_fondo", "vale_negrita", "vale_mayusculas", "vale_evento")
 
 
 @app.before_request
@@ -104,7 +108,7 @@ def requerir_ingreso():
     # No hay usuarios preconfigurados: cualquier nombre entra como invitado.
     permitidos_invitado = {
         "salir", "favicon", "index", "modo_evento", "evento", "nueva_venta", "ticket_venta", "venta_impresion", "anular_venta", "ventas_evento",
-        "agenda", "versiones", "foto",
+        "agenda", "versiones", "foto", "ticket_imagen",
     }
     if endpoint not in permitidos_invitado and not session.get("es_admin", False):
         flash("Esta función es exclusiva del administrador.", "danger")
@@ -189,6 +193,14 @@ def num_fmt(value):
         return f"{n:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
     except (ValueError, TypeError):
         return "0"
+
+ETIQUETAS_PAGO = {"efectivo": "Efectivo", "transferencia": "Transferencia", "sin_cargo": "Sin cargo"}
+
+
+@app.template_filter("pago")
+def etiqueta_pago(medio):
+    return ETIQUETAS_PAGO.get(medio, str(medio or "").capitalize())
+
 
 @app.template_filter("int_fmt")
 def int_fmt(value):
@@ -428,10 +440,8 @@ def index():
             return redirect(url_for("nueva_venta", evento_id=evento["id"]))
         return redirect(url_for("modo_evento"))
 
-    recaudacion_total = db.execute("SELECT COALESCE(SUM(total),0) FROM ventas").fetchone()[0]
-    bono_total = db.execute("SELECT COALESCE(SUM(bono_rebelion),0) FROM eventos").fetchone()[0]
-    gastos_total = db.execute("SELECT COALESCE(SUM(monto),0) FROM gastos").fetchone()[0]
-    caja_disponible = recaudacion_total + bono_total - gastos_total
+    totales = totales_caja(db)
+    caja_disponible, gastos_total = totales["disponible"], totales["gastos"]
 
     resumen = None
     if evento:
@@ -518,6 +528,7 @@ def leer_producto_form(db, editando=None):
                 return None, ("Este insumo se usa en recetas (" + ", ".join(u["nombre"] for u in usado)
                               + "). Sacalo de las recetas antes de cambiarle el tipo.")
     vendible = 0 if modo == "volumen" else (1 if modo == "receta" else (0 if request.form.get("no_se_vende") == "1" else 1))
+    imprime = 0 if (modo != "volumen" and request.form.get("no_imprime") == "1") else 1
     precio = form_float("precio", 0)
     stock_minimo = form_float("stock_minimo", 0)
     costo, stock, receta = form_float("costo"), form_float("stock", 0), None
@@ -555,7 +566,7 @@ def leer_producto_form(db, editando=None):
         return None, "Revisá los datos: los campos numéricos son obligatorios y no pueden ser negativos."
     return {"nombre": nombre, "categoria": categoria, "costo": costo, "precio": precio, "stock": stock,
             "stock_minimo": stock_minimo, "modo": modo, "unidad_stock": unidad_stock,
-            "unidad_venta": unidad_venta, "rendimiento": rendimiento, "receta": receta, "vendible": vendible,
+            "unidad_venta": unidad_venta, "rendimiento": rendimiento, "receta": receta, "vendible": vendible, "imprime": imprime,
             "stock_nuevo": stock if convierte else None, "convierte": convierte, "botella_ml": botella_ml}, None
 
 
@@ -574,11 +585,11 @@ def nuevo_producto():
             flash(error, "danger")
             return render_template("producto_form.html", producto=None, **datos_form_producto(db))
         cur = db.execute("""INSERT INTO productos
-            (nombre,categoria,costo,precio,stock,stock_minimo,unidad,modo_stock,unidad_stock,unidad_venta,rendimiento,imagen,vendible,botella_ml)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (nombre,categoria,costo,precio,stock,stock_minimo,unidad,modo_stock,unidad_stock,unidad_venta,rendimiento,imagen,vendible,botella_ml,imprime)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (datos["nombre"], datos["categoria"], datos["costo"], datos["precio"], datos["stock"],
              datos["stock_minimo"], datos["unidad_venta"], datos["modo"], datos["unidad_stock"],
-             datos["unidad_venta"], datos["rendimiento"], imagen, datos["vendible"], datos["botella_ml"]))
+             datos["unidad_venta"], datos["rendimiento"], imagen, datos["vendible"], datos["botella_ml"], datos["imprime"]))
         if datos["receta"]:
             guardar_receta(db, cur.lastrowid, *datos["receta"])
         if datos["stock"] > 0:
@@ -621,11 +632,11 @@ def editar_producto(producto_id):
                        (producto_id, datos["stock_nuevo"], f"Cambio de tipo: {producto['modo_stock']} → {datos['modo']}", datos["costo"]))
         db.execute("""UPDATE productos
                       SET nombre=?, categoria=?, costo=?, precio=?, stock_minimo=?, unidad=?,
-                          modo_stock=?, unidad_stock=?, unidad_venta=?, rendimiento=?, imagen=?, vendible=?, botella_ml=?
+                          modo_stock=?, unidad_stock=?, unidad_venta=?, rendimiento=?, imagen=?, vendible=?, botella_ml=?, imprime=?
                       WHERE id=?""",
                    (datos["nombre"], datos["categoria"], datos["costo"], datos["precio"], datos["stock_minimo"],
                     datos["unidad_venta"], datos["modo"], datos["unidad_stock"], datos["unidad_venta"],
-                    datos["rendimiento"], imagen, datos["vendible"], datos["botella_ml"], producto_id))
+                    datos["rendimiento"], imagen, datos["vendible"], datos["botella_ml"], datos["imprime"], producto_id))
         if datos["receta"]:
             guardar_receta(db, producto_id, *datos["receta"])
         db.commit()
@@ -769,14 +780,75 @@ def caja():
         LEFT JOIN eventos e ON e.id=g.evento_id
         ORDER BY g.fecha_hora DESC, g.id DESC
     """).fetchall()
-    total_recaudado = db.execute("SELECT COALESCE(SUM(total),0) FROM ventas").fetchone()[0]
-    total_bonos = db.execute("SELECT COALESCE(SUM(bono_rebelion),0) FROM eventos").fetchone()[0]
-    total_gastos = db.execute("SELECT COALESCE(SUM(monto),0) FROM gastos").fetchone()[0]
-    disponible = total_recaudado + total_bonos - total_gastos
+    t = totales_caja(db)
+    ajustes = db.execute("SELECT * FROM ajustes_caja ORDER BY fecha_hora DESC, id DESC").fetchall()
     eventos_lista = db.execute("SELECT * FROM eventos ORDER BY fecha DESC, id DESC").fetchall()
-    return render_template("caja.html", gastos=gastos, total_recaudado=total_recaudado,
-                           total_bonos=total_bonos, total_gastos=total_gastos,
-                           disponible=disponible, eventos=eventos_lista)
+    return render_template("caja.html", gastos=gastos, total_recaudado=t["recaudado"],
+                           total_bonos=t["bonos"], total_gastos=t["gastos"], total_ajustes=t["ajustes"],
+                           disponible=t["disponible"], ajustes=ajustes, eventos=eventos_lista)
+
+
+def totales_caja(db):
+    """Cuentas de la caja (las usan el inicio, la caja y el Excel): ventas + bonos − gastos ± ajustes manuales."""
+    t = {
+        "recaudado": db.execute("SELECT COALESCE(SUM(total),0) FROM ventas").fetchone()[0],
+        "bonos": db.execute("SELECT COALESCE(SUM(bono_rebelion),0) FROM eventos").fetchone()[0],
+        "gastos": db.execute("SELECT COALESCE(SUM(monto),0) FROM gastos").fetchone()[0],
+        "ajustes": db.execute("SELECT COALESCE(SUM(monto),0) FROM ajustes_caja").fetchone()[0],
+    }
+    t["disponible"] = t["recaudado"] + t["bonos"] - t["gastos"] + t["ajustes"]
+    return t
+
+
+ETIQUETAS_AJUSTE = {"ingreso": "Ingreso", "egreso": "Egreso", "arqueo": "Arqueo"}
+
+
+@app.route("/caja/ajuste", methods=["POST"])
+def nuevo_ajuste_caja():
+    """Ingreso o egreso suelto (plata que entró o salió sin pasar por una venta ni un gasto de evento)."""
+    tipo = request.form.get("tipo", "")
+    monto = form_float("monto")
+    motivo = request.form.get("motivo", "").strip()[:120]
+    if tipo not in ("ingreso", "egreso") or monto is None or monto <= 0 or not motivo:
+        flash("Elegí ingreso o egreso, un monto mayor a 0 y escribí el motivo.", "danger")
+        return redirect(url_for("caja") + "#ajustes")
+    db = get_conn()
+    db.execute("INSERT INTO ajustes_caja(tipo,monto,motivo,usuario) VALUES(?,?,?,?)",
+               (tipo, monto if tipo == "ingreso" else -monto, motivo, session.get("nombre", "")))
+    db.commit()
+    flash(f"{ETIQUETAS_AJUSTE[tipo]} de la caja registrado.", "success")
+    return redirect(url_for("caja") + "#ajustes")
+
+
+@app.route("/caja/arqueo", methods=["POST"])
+def arqueo_caja():
+    """Arqueo: se cuenta lo que hay de verdad y la diferencia con lo que dice el sistema queda como ajuste.
+    La diferencia se calcula acá con la caja del momento, no con lo que muestra la pantalla."""
+    contado = form_float("contado")
+    nota = request.form.get("motivo", "").strip()[:120]
+    if contado is None or contado < 0:
+        flash("Escribí cuánto hay realmente en la caja (0 o más).", "danger")
+        return redirect(url_for("caja") + "#arqueo")
+    db = get_conn()
+    esperado = round(totales_caja(db)["disponible"], 2)
+    diferencia = round(contado - esperado, 2)
+    db.execute("INSERT INTO ajustes_caja(tipo,monto,motivo,usuario,esperado,contado) VALUES('arqueo',?,?,?,?,?)",
+               (diferencia, nota, session.get("nombre", ""), esperado, contado))
+    db.commit()
+    if abs(diferencia) < 0.005:
+        flash("Arqueo registrado: la caja coincide, no hubo diferencia.", "success")
+    else:
+        flash(f"Arqueo registrado: {'sobraban' if diferencia > 0 else 'faltaban'} {abs(diferencia):,.2f} y la caja quedó en {contado:,.2f}.".replace(",", "X").replace(".", ",").replace("X", "."), "success")
+    return redirect(url_for("caja") + "#ajustes")
+
+
+@app.route("/caja/ajuste/<int:ajuste_id>/eliminar", methods=["POST"])
+def eliminar_ajuste_caja(ajuste_id):
+    db = get_conn()
+    db.execute("DELETE FROM ajustes_caja WHERE id=?", (ajuste_id,))
+    db.commit()
+    flash("Ajuste eliminado: la caja vuelve a calcularse sin él.", "success")
+    return redirect(url_for("caja") + "#ajustes")
 
 
 @app.route("/caja/gasto", methods=["POST"])
@@ -821,6 +893,36 @@ def nuevo_gasto_evento(evento_id):
     return redirect(url_for("evento", evento_id=evento_id))
 
 
+@app.route("/caja/gasto/<int:gasto_id>/editar", methods=["GET", "POST"])
+def editar_gasto(gasto_id):
+    db = get_conn()
+    gasto = db.execute("SELECT * FROM gastos WHERE id=?", (gasto_id,)).fetchone()
+    if not gasto:
+        flash("Gasto no encontrado.", "danger")
+        return redirect(url_for("caja"))
+    volver = request.values.get("volver", "")
+    if request.method == "POST":
+        concepto = request.form.get("concepto", "").strip()
+        categoria = request.form.get("categoria", "Otro").strip() or "Otro"
+        monto = form_float("monto")
+        evento_id = form_int("evento_id")
+        notas = request.form.get("notas", "").strip()
+        if not concepto or monto is None or monto <= 0:
+            flash("Concepto y un monto mayor a 0 son obligatorios.", "danger")
+        else:
+            if evento_id and not db.execute("SELECT 1 FROM eventos WHERE id=?", (evento_id,)).fetchone():
+                evento_id = None
+            db.execute("UPDATE gastos SET concepto=?, categoria=?, monto=?, evento_id=?, notas=? WHERE id=?",
+                       (concepto, categoria, monto, evento_id, notas, gasto_id))
+            db.commit()
+            flash("Gasto actualizado.", "success")
+            if volver == "evento" and evento_id:
+                return redirect(url_for("evento", evento_id=evento_id) + "#gastos")
+            return redirect(url_for("caja"))
+    eventos_lista = db.execute("SELECT * FROM eventos ORDER BY fecha DESC, id DESC").fetchall()
+    return render_template("gasto_editar.html", gasto=gasto, eventos=eventos_lista, volver=volver)
+
+
 @app.route("/caja/gasto/<int:gasto_id>/eliminar", methods=["POST"])
 def eliminar_gasto(gasto_id):
     db = get_conn()
@@ -855,6 +957,62 @@ def eventos():
         GROUP BY e.id ORDER BY e.fecha DESC,e.id DESC
     """).fetchall()
     return render_template("eventos.html", evento=vigente, eventos=historial, hoy=datetime.datetime.now().strftime("%Y-%m-%d"))
+
+
+def eliminar_evento_db(db, evento_id, devolver_stock):
+    """Borra un evento con todo lo suyo (ventas, gastos, responsables, movimientos). Con `devolver_stock`
+    el stock vuelve a donde estaba antes de las ventas y pérdidas del evento. Sirve para eventos de prueba."""
+    ventas = [r["id"] for r in db.execute("SELECT id FROM ventas WHERE evento_id=?", (evento_id,)).fetchall()]
+    if devolver_stock:
+        for vid in ventas:
+            anular_venta_db(db, vid, "Evento eliminado", forzar=True)
+        for m in db.execute("SELECT * FROM movimientos WHERE evento_id=? AND venta_id IS NULL", (evento_id,)).fetchall():
+            p = db.execute("SELECT * FROM productos WHERE id=?", (m["producto_id"],)).fetchone()
+            if not p:
+                continue
+            if m["tipo"] == "salida" and (m["motivo"] or "").startswith("Pérdida de receta"):
+                db.execute("UPDATE productos SET stock=stock+? WHERE id=?", (m["cantidad"], p["id"]))   # insumo en ml
+            elif m["tipo"] == "perdida":
+                if p["modo_stock"] == "exacto":
+                    db.execute("UPDATE productos SET stock=stock+? WHERE id=?", (m["cantidad"], p["id"]))
+                elif p["modo_stock"] == "rendimiento":
+                    rend = p["rendimiento"] if p["rendimiento"] and p["rendimiento"] > 0 else 1
+                    db.execute("UPDATE productos SET stock=stock+? WHERE id=?", (m["cantidad"] / rend, p["id"]))
+    else:
+        db.execute("DELETE FROM venta_items WHERE venta_id IN (SELECT id FROM ventas WHERE evento_id=?)", (evento_id,))
+        db.execute("DELETE FROM ventas WHERE evento_id=?", (evento_id,))
+    db.execute("DELETE FROM venta_items_anulados WHERE venta_id IN (SELECT id FROM ventas_anuladas WHERE evento_id=?)", (evento_id,))
+    db.execute("DELETE FROM ventas_anuladas WHERE evento_id=?", (evento_id,))
+    db.execute("DELETE FROM movimientos WHERE evento_id=?", (evento_id,))
+    db.execute("DELETE FROM gastos WHERE evento_id=?", (evento_id,))
+    db.execute("DELETE FROM evento_responsables WHERE evento_id=?", (evento_id,))
+    db.execute("DELETE FROM eventos WHERE id=?", (evento_id,))
+
+
+@app.route("/eventos/<int:evento_id>/eliminar", methods=["GET", "POST"])
+def eliminar_evento(evento_id):
+    db = get_conn()
+    evento = db.execute("SELECT * FROM eventos WHERE id=?", (evento_id,)).fetchone()
+    if not evento:
+        flash("Evento no encontrado.", "danger")
+        return redirect(url_for("eventos"))
+    if request.method == "POST":
+        try:
+            backups.hacer("antes-de-eliminar-evento")   # copia de seguridad por si fue un error
+        except Exception:
+            pass
+        nombre = evento["nombre"]
+        eliminar_evento_db(db, evento_id, request.form.get("devolver_stock") == "1")
+        db.commit()
+        flash(f"Evento «{nombre}» eliminado: ya no suma en la caja ni en los reportes.", "success")
+        return redirect(url_for("eventos"))
+    resumen = {
+        "ventas": db.execute("SELECT COUNT(*), COALESCE(SUM(total),0) FROM ventas WHERE evento_id=?", (evento_id,)).fetchone(),
+        "anuladas": db.execute("SELECT COUNT(*) FROM ventas_anuladas WHERE evento_id=?", (evento_id,)).fetchone()[0],
+        "gastos": db.execute("SELECT COUNT(*), COALESCE(SUM(monto),0) FROM gastos WHERE evento_id=?", (evento_id,)).fetchone(),
+        "perdidas": db.execute("SELECT COUNT(*) FROM movimientos WHERE evento_id=? AND tipo='perdida'", (evento_id,)).fetchone()[0],
+    }
+    return render_template("evento_eliminar.html", evento=evento, r=resumen)
 
 
 @app.route("/eventos/nuevo", methods=["POST"])
@@ -956,7 +1114,10 @@ def evento(evento_id):
         ORDER BY CASE rol WHEN 'Caja' THEN 1 WHEN 'Cocina' THEN 2 ELSE 3 END, hora_inicio, id
     """, (evento_id,)).fetchall()
 
-    return render_template("evento.html", evento=evento, ventas=ventas,
+    sc = db.execute("""SELECT COUNT(DISTINCT v.id) n, COALESCE(SUM(vi.cantidad*vi.costo_unitario),0) costo
+                       FROM ventas v LEFT JOIN venta_items vi ON vi.venta_id=v.id
+                       WHERE v.evento_id=? AND v.medio_pago='sin_cargo'""", (evento_id,)).fetchone()
+    return render_template("evento.html", evento=evento, ventas=ventas, sin_cargo=sc,
                            productos_vendidos=pv, recaudacion=recaudacion, margen=margen,
                            efectivo=efectivo, transferencia=transferencia,
                            perdidas_evento=perdidas_evento, valor_total_perdidas=valor_total_perdidas,
@@ -1001,7 +1162,10 @@ def ticket_evento(evento_id):
     resultado = recaudacion - perdidas - total_gastos + bono
     efectivo = sum(v["total"] for v in ventas if v["medio_pago"] == "efectivo")
     transferencia = sum(v["total"] for v in ventas if v["medio_pago"] == "transferencia")
-    return render_template("ticket_evento.html", textos=textos_ticket(), evento=evento, items=items, gastos=gastos,
+    sc = db.execute("""SELECT COUNT(DISTINCT v.id) n, COALESCE(SUM(vi.cantidad*vi.costo_unitario),0) costo
+                       FROM ventas v LEFT JOIN venta_items vi ON vi.venta_id=v.id
+                       WHERE v.evento_id=? AND v.medio_pago='sin_cargo'""", (evento_id,)).fetchone()
+    return render_template("ticket_evento.html", textos=textos_ticket(), evento=evento, items=items, gastos=gastos, sin_cargo=sc,
                            recaudacion=recaudacion, total_gastos=total_gastos, perdidas=perdidas,
                            bono=bono, resultado=resultado, efectivo=efectivo, transferencia=transferencia,
                            ventas=ventas)
@@ -1075,8 +1239,13 @@ def nueva_venta(evento_id):
         producto_ids = request.form.getlist("producto_id")
         cantidades = request.form.getlist("cantidad")
         medio = request.form.get("medio_pago", "transferencia")
-        if medio not in ("efectivo", "transferencia"):
+        if medio not in ("efectivo", "transferencia", "sin_cargo"):
             medio = "transferencia"
+        sin_cargo = medio == "sin_cargo"
+        # Una venta sin cargo solo se registra si se confirmó en pantalla (para que no pase sin querer).
+        if sin_cargo and request.form.get("confirmo_sin_cargo") != "1":
+            flash("La venta sin cargo no se registró: faltó confirmarla.", "danger")
+            return redirect(request.url)
 
         cantidades_por_producto = {}
         for raw_id, raw_cantidad in zip(producto_ids, cantidades):
@@ -1135,9 +1304,9 @@ def nueva_venta(evento_id):
                     flash(f"No alcanza {it['nombre']} para todo lo pedido.", "danger")
                     return redirect(request.url)
 
-        total = sum(cantidad * p["precio"] for p, cantidad, _, _, _ in productos_seleccionados)
-        cur = db.execute("INSERT INTO ventas(evento_id,medio_pago,total) VALUES(?,?,?)",
-                         (evento_id, medio, total))
+        total = 0 if sin_cargo else sum(cantidad * p["precio"] for p, cantidad, _, _, _ in productos_seleccionados)
+        cur = db.execute("INSERT INTO ventas(evento_id,medio_pago,total,usuario) VALUES(?,?,?,?)",
+                         (evento_id, medio, total, session.get("nombre", "")))
         venta_id = cur.lastrowid
 
         for p, cantidad, stock_consumido, costo_venta, detalle in productos_seleccionados:
@@ -1145,7 +1314,7 @@ def nueva_venta(evento_id):
             # balances viejos no cambian cuando después cambia el costo del producto.
             db.execute("""INSERT INTO venta_items
                 (venta_id,producto_id,cantidad,costo_unitario,precio_unitario)
-                VALUES(?,?,?,?,?)""", (venta_id, p["id"], cantidad, costo_venta, p["precio"]))
+                VALUES(?,?,?,?,?)""", (venta_id, p["id"], cantidad, costo_venta, 0 if sin_cargo else p["precio"]))
             if p["modo_stock"] in ("exacto", "rendimiento"):
                 db.execute("UPDATE productos SET stock=stock-? WHERE id=?", (stock_consumido, p["id"]))
             if detalle:
@@ -1203,7 +1372,7 @@ def ticket_venta_texto(textos, venta, items, ancho):
         L += _fila(f"{int_fmt(i['cantidad'])} {i['unidad']} {i['nombre']}", money(i["total"]), ancho)
     L.append(raya)
     L += _fila("TOTAL", money(venta["total"]), ancho)
-    L += _fila("Pago", "Efectivo" if venta["medio_pago"] == "efectivo" else "Transferencia", ancho)
+    L += _fila("Pago", etiqueta_pago(venta["medio_pago"]), ancho)
     L.append(raya)
     L += _centrar(textos["venta_pie"], ancho)
     if textos.get("venta_extra_pie"):
@@ -1213,14 +1382,14 @@ def ticket_venta_texto(textos, venta, items, ancho):
     return "\n".join(L)
 
 
-def anular_venta_db(db, venta_id, motivo=""):
+def anular_venta_db(db, venta_id, motivo="", forzar=False):
     """Devuelve el stock de una venta y la pasa a 'ventas_anuladas' (queda el registro, pero ya no
     suma en balances ni en reportes). Devuelve (ok, mensaje)."""
     venta = db.execute("SELECT * FROM ventas WHERE id=?", (venta_id,)).fetchone()
     if not venta:
         return False, "La venta no existe o ya estaba anulada."
     evento = db.execute("SELECT estado FROM eventos WHERE id=?", (venta["evento_id"],)).fetchone()
-    if not evento or evento["estado"] != "abierto":
+    if not forzar and (not evento or evento["estado"] != "abierto"):
         return False, "El evento ya está cerrado: no se pueden anular sus ventas."
     items = db.execute("SELECT * FROM venta_items WHERE venta_id=?", (venta_id,)).fetchall()
     ligados = db.execute("SELECT * FROM movimientos WHERE venta_id=?", (venta_id,)).fetchall()
@@ -1301,7 +1470,7 @@ def _datos_venta(venta_id):
     venta = db.execute("SELECT v.*,e.nombre evento_nombre,e.fecha evento_fecha FROM ventas v JOIN eventos e ON e.id=v.evento_id WHERE v.id=?", (venta_id,)).fetchone()
     if not venta:
         return None, None, None, None, 32
-    items = db.execute("SELECT p.nombre,p.unidad_venta unidad,vi.cantidad,vi.precio_unitario,vi.cantidad*vi.precio_unitario total FROM venta_items vi JOIN productos p ON p.id=vi.producto_id WHERE vi.venta_id=? ORDER BY vi.id", (venta_id,)).fetchall()
+    items = db.execute("SELECT p.nombre,p.unidad_venta unidad,p.imprime,vi.cantidad,vi.precio_unitario,vi.cantidad*vi.precio_unitario total FROM venta_items vi JOIN productos p ON p.id=vi.producto_id WHERE vi.venta_id=? ORDER BY vi.id", (venta_id,)).fetchall()
     textos = textos_ticket()
     try:
         ancho = max(20, min(64, int(textos["ticket_cols"])))
@@ -1321,23 +1490,35 @@ def config_vale(textos):
         "fuente": VALE_FUENTES.get(textos["vale_fuente"], VALE_FUENTES["sans"])[1],
         "tamano": num("vale_tamano", 20, 140),
         "tamano_evento": num("vale_tamano_evento", 12, 80),
+        "tamano_lista": num("vale_tamano_lista", 16, 70),
+        "formato": "unidad" if textos["vale_formato"] == "unidad" else "unico",
         "negrita": textos["vale_negrita"] == "1",
         "mayusculas": textos["vale_mayusculas"] == "1",
         "evento": textos["vale_evento"] == "1",
         "pie": textos["vale_pie"],
         "logo": textos["ticket_logo"] == "1",
         "logo_mm": num("ticket_logo_width", 15, 48),
+        "fondo": textos["ticket_fondo"] == "1",
+        "fondo_contraste": num("ticket_fondo_contraste", 50, 300),
+        "fondo_claridad": num("ticket_fondo_claridad", 0, 95),
     }
 
 
 def lista_vales(textos, venta, items):
-    """Un vale por unidad (o uno por renglón si se desactivó 'un vale por unidad')."""
-    vales = []
-    for i in items:
-        n = max(1, int(round(i["cantidad"]))) if textos["vale_por_unidad"] == "1" else 1
-        for _ in range(min(n, 60)):
-            vales.append({"evento": venta["evento_nombre"], "item": i["nombre"]})
-    return vales[:150]
+    """Vales de una venta. Por defecto UNO solo con la lista de productos (2 × Fernet, 1 × Pizza), que gasta
+    menos papel; con el formato "unidad", un vale por cada unidad (3 cervezas = 3 vales).
+    Los productos marcados "No se imprime" no entran."""
+    imprimibles = [i for i in items if i["imprime"]]
+    if not imprimibles:
+        return []
+    if textos["vale_formato"] == "unidad":
+        vales = []
+        for i in imprimibles:
+            for _ in range(min(max(1, int(round(i["cantidad"]))), 60)):
+                vales.append({"evento": venta["evento_nombre"], "item": i["nombre"]})
+        return vales[:150]
+    return [{"evento": venta["evento_nombre"],
+             "items": [{"n": int_fmt(i["cantidad"]), "nombre": i["nombre"]} for i in imprimibles]}]
 
 
 @app.route("/ventas/<int:venta_id>/ticket")
@@ -1357,7 +1538,8 @@ def venta_impresion(venta_id):
         return {"error": "Venta no encontrada"}, 404
     return {"modo": textos["ticket_modo"], "texto": texto, "fs": round(175 / (0.6 * ancho), 1),
             "vale": config_vale(textos), "vales": lista_vales(textos, venta, items),
-            "logo_url": url_for("static", filename="logo_ticket.png")}
+            "imprimir": any(i["imprime"] for i in items),
+            "logo_url": ticket_logo_url(), "cols": ancho}
 
 
 @app.route("/eventos/<int:evento_id>/perdida", methods=["GET", "POST"])
@@ -1484,17 +1666,23 @@ def ajustes():
                 valor = valor if valor.isdigit() and 20 <= int(valor) <= 64 else defecto
             elif clave == "ticket_logo_width":
                 valor = valor if valor.isdigit() and 15 <= int(valor) <= 55 else defecto
+            elif clave in ("ticket_fondo_contraste", "ticket_fondo_claridad"):
+                tope = (50, 300) if clave == "ticket_fondo_contraste" else (0, 95)
+                valor = valor if valor.isdigit() and tope[0] <= int(valor) <= tope[1] else defecto
             elif clave in VALE_CHECKS:
                 valor = "1" if request.form.get(clave) == "1" else "0"
             elif clave == "ticket_modo":
                 valor = valor if valor in ("comprobante", "vale") else defecto
             elif clave == "vale_fuente":
                 valor = valor if valor in VALE_FUENTES else defecto
-            elif clave in ("vale_tamano", "vale_tamano_evento"):
-                tope = (20, 140) if clave == "vale_tamano" else (12, 80)
+            elif clave == "vale_formato":
+                valor = valor if valor in ("unico", "unidad") else defecto
+            elif clave in ("vale_tamano", "vale_tamano_evento", "vale_tamano_lista"):
+                tope = {"vale_tamano": (20, 140), "vale_tamano_evento": (12, 80), "vale_tamano_lista": (16, 70)}[clave]
                 valor = valor if valor.isdigit() and tope[0] <= int(valor) <= tope[1] else defecto
-            es_texto = clave not in ("ticket_cols", "ticket_logo_width", "ticket_modo", "vale_fuente",
-                                     "vale_tamano", "vale_tamano_evento") and clave not in VALE_CHECKS
+            es_texto = clave not in ("ticket_cols", "ticket_logo_width", "ticket_modo", "vale_fuente", "vale_formato",
+                                     "ticket_fondo_contraste", "ticket_fondo_claridad",
+                                     "vale_tamano", "vale_tamano_evento", "vale_tamano_lista") and clave not in VALE_CHECKS
             if es_texto and valor == "" and defecto != "":
                 # Dejar un texto en blanco es una decisión: se guarda vacío (y no vuelve al texto original).
                 db.execute("INSERT OR REPLACE INTO config(clave,valor) VALUES(?,?)", (clave, ""))
@@ -1516,9 +1704,53 @@ def ajustes():
     textos = textos_ticket()
     return render_template("ajustes.html", textos=textos, listas=listas, fuentes=VALE_FUENTES,
                            vale=config_vale(textos),
-                           muestra_comprobante=_muestra_comprobante(textos),
+                           muestra_comprobante=_muestra_comprobante(textos), imagen_propia=TICKET_IMAGEN.exists(),
                            backups=backups.listar(), max_backups=backups.MAX_BACKUPS,
                            carpeta_datos=str(DATA_DIR))
+
+
+# ---- Imagen de los tickets (logo y fondo): una imagen propia en lugar del logo de Rebelión ----
+TICKET_IMAGEN = DATA_DIR / "ticket_imagen.png"
+TICKET_IMAGEN_MAX = 3_000_000
+
+
+def ticket_logo_url():
+    """Dirección de la imagen de los tickets: la subida en Ajustes o, si no hay, el logo de Rebelión."""
+    if TICKET_IMAGEN.exists():
+        return url_for("ticket_imagen", v=int(TICKET_IMAGEN.stat().st_mtime))
+    return url_for("static", filename="logo_ticket.png")
+
+
+app.jinja_env.globals["ticket_logo_url"] = ticket_logo_url
+
+
+@app.route("/ticket-imagen")
+def ticket_imagen():
+    if not TICKET_IMAGEN.exists():
+        return redirect(url_for("static", filename="logo_ticket.png"))
+    return send_from_directory(DATA_DIR, TICKET_IMAGEN.name, max_age=3600)
+
+
+@app.route("/ajustes/ticket-imagen", methods=["POST"])
+def ticket_imagen_subir():
+    """Recibe la imagen ya achicada y convertida a PNG por el navegador (así no hace falta ninguna librería extra)."""
+    archivo = request.files.get("imagen")
+    datos = archivo.read(TICKET_IMAGEN_MAX + 1) if archivo else b""
+    if not datos.startswith(b"\x89PNG\r\n\x1a\n") or len(datos) > TICKET_IMAGEN_MAX:
+        return {"ok": False, "mensaje": "No se pudo usar esa imagen. Probá con un JPG o PNG de menos de 3 MB."}, 400
+    TICKET_IMAGEN.write_bytes(datos)
+    flash("Imagen guardada. Elegí abajo si va como logo, como fondo o las dos cosas.", "success")
+    return {"ok": True}
+
+
+@app.route("/ajustes/ticket-imagen/quitar", methods=["POST"])
+def ticket_imagen_quitar():
+    try:
+        TICKET_IMAGEN.unlink(missing_ok=True)
+    except OSError:
+        pass
+    flash("Volvió el logo de Rebelión.", "success")
+    return redirect(url_for("ajustes"))
 
 
 @app.route("/ajustes/opciones/agregar", methods=["POST"])
@@ -1998,9 +2230,8 @@ def exportar_caja():
         FROM gastos g LEFT JOIN eventos e ON e.id=g.evento_id
         ORDER BY g.fecha_hora ASC, g.id ASC
     """).fetchall()
-    total_recaudado = db.execute("SELECT COALESCE(SUM(total),0) FROM ventas").fetchone()[0]
-    total_bonos = db.execute("SELECT COALESCE(SUM(bono_rebelion),0) FROM eventos").fetchone()[0]
-    total_gastos = db.execute("SELECT COALESCE(SUM(monto),0) FROM gastos").fetchone()[0]
+    t = totales_caja(db)
+    total_recaudado, total_bonos, total_gastos = t["recaudado"], t["bonos"], t["gastos"]
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Caja"
@@ -2012,8 +2243,15 @@ def exportar_caja():
     ws.append(["Recaudación ($)", total_recaudado])
     ws.append(["Bonos ($)", total_bonos])
     ws.append(["Gastos ($)", total_gastos])
-    ws.append(["Caja disponible ($)", total_recaudado + total_bonos - total_gastos])
+    ws.append(["Ajustes de caja ($)", t["ajustes"]])
+    ws.append(["Caja disponible ($)", t["disponible"]])
     _estilar_excel(ws, "CAJA Y GASTOS")
+    ws2 = wb.create_sheet("Ajustes")
+    ws2.append(["ID", "Fecha / Hora", "Tipo", "Motivo", "Cargado por", "Esperado ($)", "Contado ($)", "Monto ($)"])
+    for a in db.execute("SELECT * FROM ajustes_caja ORDER BY fecha_hora ASC, id ASC").fetchall():
+        ws2.append([a["id"], a["fecha_hora"], ETIQUETAS_AJUSTE.get(a["tipo"], a["tipo"]), a["motivo"] or "",
+                    a["usuario"] or "", a["esperado"], a["contado"], a["monto"]])
+    _estilar_excel(ws2, "AJUSTES DE CAJA")
     return _responder_excel(wb, "caja_rebelion.xlsx")
 
 
@@ -2103,7 +2341,7 @@ def exportar_evento(evento_id):
     ws_ventas = wb.create_sheet(title="Detalle de Ventas")
     ws_ventas.append(["ID Venta", "Fecha / Hora", "Medio de Pago", "Total ($)"])
     for v in ventas:
-        medio = "Efectivo" if v["medio_pago"] == "efectivo" else "Transferencia"
+        medio = etiqueta_pago(v["medio_pago"])
         ws_ventas.append([v["id"], v["fecha_hora"], medio, v["total"]])
     ws_ventas.append([])
     ws_ventas.append(["DESGLOSE"]) 

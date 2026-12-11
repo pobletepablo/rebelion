@@ -119,6 +119,19 @@
 <div class="section narrow-section" id="tickets">
   <h2>Diseño y contenido de tickets</h2>
   <p class="muted">Elegí qué se imprime al registrar una venta y cómo se ve. La vista previa se actualiza mientras editás.</p>
+  <div class="imagen-ticket">
+    <h3 class="sub-title">Imagen de los tickets</h3>
+    <div class="imagen-fila">
+      <img src="{{ ticket_logo_url() }}" alt="Imagen actual de los tickets" class="imagen-actual">
+      <div>
+        <label for="archivoImagen">{{ 'Reemplazar la imagen' if imagen_propia else 'Usar una imagen propia' }}</label>
+        <input type="file" id="archivoImagen" accept="image/*">
+        <p class="hint" id="estadoImagen">Cualquier foto o dibujo (se achica sola). Reemplaza al logo de Rebelión y también puede ir de fondo. Después elegí abajo cómo se usa.</p>
+        {% if imagen_propia %}<form method="POST" action="{{ url_for('ticket_imagen_quitar') }}" onsubmit="return confirm('¿Volver al logo de Rebelión?')"><button class="button secondary small">Volver al logo de Rebelión</button></form>{% endif %}
+      </div>
+    </div>
+  </div>
+
   <form method="POST" class="form" id="formTickets">
     <label>Tipo de ticket de venta</label>
     <div class="vale-modo">
@@ -128,7 +141,7 @@
 
     <div class="vale-preview">
       <div><canvas id="vistaVale" width="384" height="200" aria-label="Vista previa del vale"></canvas><p class="hint">Vista previa del vale (tamaño real: 48 mm de ancho). La tipografía depende del dispositivo que imprime; en el celular puede verse levemente distinta.</p></div>
-      <div><pre id="vistaComprobante" style="font-size:{{ muestra_comprobante[1] }}px">{{ muestra_comprobante[0] }}</pre><p class="hint">Vista previa del comprobante (con los textos guardados).</p></div>
+      <div><pre id="vistaComprobante" style="font-size:{{ muestra_comprobante[1] }}px">{{ muestra_comprobante[0] }}</pre><canvas id="vistaComprobanteImg" width="384" height="200" hidden aria-label="Vista previa del comprobante con fondo"></canvas><p class="hint">Vista previa del comprobante (con los textos guardados).</p></div>
     </div>
 
     <h3 class="sub-title">Vale</h3>
@@ -141,14 +154,25 @@
     <label class="check-row"><input type="checkbox" name="vale_negrita" value="1" {% if textos['vale_negrita']=='1' %}checked{% endif %}> Ítem en negrita</label>
     <label class="check-row"><input type="checkbox" name="vale_mayusculas" value="1" {% if textos['vale_mayusculas']=='1' %}checked{% endif %}> Todo en mayúsculas</label>
     <label class="check-row"><input type="checkbox" name="vale_evento" value="1" {% if textos['vale_evento']=='1' %}checked{% endif %}> Mostrar el nombre del evento</label>
-    <label class="check-row"><input type="checkbox" name="vale_por_unidad" value="1" {% if textos['vale_por_unidad']=='1' %}checked{% endif %}> Un vale por cada unidad (3 cervezas = 3 vales)</label>
+    <label for="vale_formato">Cuántos vales por venta</label>
+    <select id="vale_formato" name="vale_formato">
+      <option value="unico" {{ 'selected' if textos['vale_formato']!='unidad' }}>Uno solo con la lista (2 × Fernet, 1 × Pizza) · gasta menos papel</option>
+      <option value="unidad" {{ 'selected' if textos['vale_formato']=='unidad' }}>Uno por cada unidad (3 cervezas = 3 vales)</option>
+    </select>
+    <div class="vale-grid"><div><label for="vale_tamano_lista">Tamaño de la lista (vale único)</label><input id="vale_tamano_lista" name="vale_tamano_lista" type="range" min="20" max="56" step="2" value="{{ textos['vale_tamano_lista'] }}"><span class="hint" id="vTamLista"></span></div></div>
     <label for="vale_pie">Línea extra debajo del ítem (opcional)</label>
     <input id="vale_pie" name="vale_pie" maxlength="60" value="{{ textos['vale_pie'] }}" placeholder="Ej: Válido solo hoy">
 
-    <h3 class="sub-title">Logo (vale y comprobante)</h3>
-    <label class="check-row"><input type="checkbox" name="ticket_logo" value="1" {% if textos['ticket_logo']=='1' %}checked{% endif %}> Incluir logo en los tickets</label>
-    <label for="ticket_logo_width">Ancho del logo (mm)</label>
-    <input id="ticket_logo_width" name="ticket_logo_width" type="number" min="15" max="55" value="{{ textos['ticket_logo_width'] }}">
+    <h3 class="sub-title">Logo y fondo (vale y comprobante)</h3>
+    <label class="check-row"><input type="checkbox" name="ticket_logo" value="1" {% if textos['ticket_logo']=='1' %}checked{% endif %}> Mostrar la imagen como logo, arriba del ticket</label>
+    <label for="ticket_logo_width">Tamaño del logo <span class="hint" id="vLogoMm"></span></label>
+    <input id="ticket_logo_width" name="ticket_logo_width" type="range" min="15" max="48" step="1" value="{{ [48, textos['ticket_logo_width']|int]|min }}">
+    <label class="check-row"><input type="checkbox" name="ticket_fondo" value="1" {% if textos['ticket_fondo']=='1' %}checked{% endif %}> Usar la imagen de fondo del ticket</label>
+    <div class="vale-grid">
+      <div><label for="ticket_fondo_contraste">Contraste del fondo</label><input id="ticket_fondo_contraste" name="ticket_fondo_contraste" type="range" min="50" max="250" step="5" value="{{ textos['ticket_fondo_contraste'] }}"><span class="hint" id="vCont"></span></div>
+      <div><label for="ticket_fondo_claridad">Claridad del fondo</label><input id="ticket_fondo_claridad" name="ticket_fondo_claridad" type="range" min="0" max="90" step="5" value="{{ textos['ticket_fondo_claridad'] }}"><span class="hint" id="vClar"></span></div>
+    </div>
+    <p class="hint">La impresora imprime solo en blanco y negro: la imagen se pasa a puntos. Más contraste marca más los detalles; más claridad deja el fondo más suave y el texto se lee mejor. Con fondo, el comprobante también se imprime como imagen. El balance del evento no lleva fondo.</p>
 
     <h3 class="sub-title">Comprobante y balance</h3>
     <label for="venta_titulo">Título del comprobante de venta</label>
@@ -180,20 +204,33 @@
 <script>
 (function(){
   const f=document.getElementById('formTickets'),cv=document.getElementById('vistaVale');
-  const logoUrl="{{ url_for('static', filename='logo_ticket.png') }}";
+  const logoUrl="{{ ticket_logo_url() }}";
   let logo=null;
   const cfg=()=>{
     const q=n=>f.elements[n];
-    return {fuente:q('vale_fuente').selectedOptions[0].dataset.stack,tamano:+q('vale_tamano').value,tamano_evento:+q('vale_tamano_evento').value,
+    return {fuente:q('vale_fuente').selectedOptions[0].dataset.stack,tamano:+q('vale_tamano').value,tamano_evento:+q('vale_tamano_evento').value,tamano_lista:+q('vale_tamano_lista').value,formato:q('vale_formato').value,
       negrita:q('vale_negrita').checked,mayusculas:q('vale_mayusculas').checked,evento:q('vale_evento').checked,pie:q('vale_pie').value.trim(),
-      logo:q('ticket_logo').checked,logo_mm:Math.min(48,+q('ticket_logo_width').value||40),logo_url:logoUrl};
+      logo:q('ticket_logo').checked,logo_mm:Math.min(48,+q('ticket_logo_width').value||40),logo_url:logoUrl,
+      fondo:q('ticket_fondo').checked,fondo_contraste:+q('ticket_fondo_contraste').value,fondo_claridad:+q('ticket_fondo_claridad').value};
   };
-  const MUESTRA={evento:'Fiesta Rebelión',item:'Cerveza rubia'};
+  const MUESTRA_UNIDAD={evento:'Fiesta Rebelión',item:'Cerveza rubia'};
+  const MUESTRA_LISTA={evento:'Fiesta Rebelión',items:[{n:'2',nombre:'Fernet con coca'},{n:'1',nombre:'Cerveza rubia'},{n:'3',nombre:'Pizza'}]};
+  const muestra=()=>f.elements.vale_formato.value==='unidad'?MUESTRA_UNIDAD:MUESTRA_LISTA;
   const MUESTRA_TEXTO={{ muestra_comprobante[0]|tojson }},MUESTRA_FS={{ muestra_comprobante[1]|tojson }};
   function pintar(){
     const c=cfg();
     document.getElementById('vTam').textContent=' '+c.tamano;document.getElementById('vTamEv').textContent=' '+c.tamano_evento;
-    const n=RebelionVale.dibujarVale(MUESTRA,c,logo);
+    document.getElementById('vTamLista').textContent=' '+c.tamano_lista;
+    document.getElementById('vLogoMm').textContent=' '+c.logo_mm+' mm';
+    document.getElementById('vCont').textContent=' '+c.fondo_contraste+' %';document.getElementById('vClar').textContent=' '+c.fondo_claridad+' %';
+    const pre=document.getElementById('vistaComprobante'),ci=document.getElementById('vistaComprobanteImg');
+    if(c.fondo){
+      const k=RebelionVale.dibujarComprobante(MUESTRA_TEXTO,c,logo,+f.elements.ticket_cols.value||32);
+      ci.width=k.width;ci.height=k.height;ci.getContext('2d').drawImage(k,0,0);ci.hidden=false;pre.hidden=true;
+    }else{ci.hidden=true;pre.hidden=false}
+    document.getElementById('vTam').parentNode.style.opacity=c.formato==='unidad'?1:.45;
+    document.getElementById('vTamLista').parentNode.style.opacity=c.formato==='unidad'?.45:1;
+    const n=RebelionVale.dibujarVale(muestra(),c,logo);
     cv.width=n.width;cv.height=n.height;cv.getContext('2d').drawImage(n,0,0);
     const vale=f.elements.ticket_modo.value==='vale';
     cv.closest('div').style.opacity=vale?1:.45;document.getElementById('vistaComprobante').parentNode.style.opacity=vale?.45:1;
@@ -202,10 +239,32 @@
   RebelionVale.cargarLogo(logoUrl).then(i=>{logo=i;pintar()});
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(pintar);
   pintar();
+  /* Subir imagen: se achica y se convierte a PNG en el navegador; el servidor solo la guarda. */
+  const arch=document.getElementById('archivoImagen'),est=document.getElementById('estadoImagen');
+  arch.addEventListener('change',()=>{
+    const file=arch.files&&arch.files[0];if(!file)return;
+    est.textContent='Preparando la imagen…';
+    const url=URL.createObjectURL(file),img=new Image();
+    img.onerror=()=>{est.textContent='No se pudo leer esa imagen. Probá con un JPG o PNG.';URL.revokeObjectURL(url)};
+    img.onload=()=>{
+      const maxLado=900,s=Math.min(1,maxLado/Math.max(img.naturalWidth,img.naturalHeight));
+      const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.naturalWidth*s));c.height=Math.max(1,Math.round(img.naturalHeight*s));
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(url);
+      const b64=c.toDataURL('image/png').split(',')[1],bin=atob(b64),u8=new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+      const fd=new FormData();fd.append('imagen',new Blob([u8],{type:'image/png'}),'ticket.png');
+      fetch('{{ url_for("ticket_imagen_subir") }}',{method:'POST',body:fd,credentials:'same-origin'})
+        .then(r=>r.json().then(j=>({ok:r.ok&&j.ok,j})))
+        .then(o=>{if(o.ok)location.reload();else est.textContent=o.j.mensaje||'No se pudo guardar la imagen.'})
+        .catch(e=>{est.textContent='No se pudo subir la imagen ('+e.message+').'});
+    };
+    img.src=url;
+  });
   document.getElementById('probarVale').addEventListener('click',async()=>{
     const c=cfg();
-    if(f.elements.ticket_modo.value==='vale')await RebelionVale.imprimirVales([MUESTRA,{evento:MUESTRA.evento,item:'Pizza'}],c);
-    else await RebelionVale.imprimirComprobante(MUESTRA_TEXTO,MUESTRA_FS,c);
+    if(f.elements.ticket_modo.value==='vale')await RebelionVale.imprimirVales(c.formato==='unidad'?[MUESTRA_UNIDAD,{evento:MUESTRA_UNIDAD.evento,item:'Pizza'}]:[MUESTRA_LISTA],c);
+    else await RebelionVale.imprimirComprobante(MUESTRA_TEXTO,MUESTRA_FS,c,+f.elements.ticket_cols.value||32);
   });
 })();
 </script>
